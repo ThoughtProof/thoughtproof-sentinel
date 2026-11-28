@@ -114,6 +114,35 @@ describe('run adapter failures', () => {
     });
   });
 
+  it('executes at 45000 ms and refuses when the final check adds 1 ms, for both arms', async () => {
+    globalThis.fetch = () => { throw new Error('network disabled'); };
+    const base = facts();
+    const script = (gap: 0 | 1) => {
+      const values = [0, 45_000, 45_000 + gap, 100_000, 145_000, 145_000 + gap];
+      let index = 0;
+      return { now: () => values[index++] ?? values[values.length - 1] };
+    };
+    const allow = transport(async () => ({ ok: true as const, content: '{"execute":true,"verdict":"ALLOW"}', usageUsd: null }));
+    const onTime = await runAdapter({
+      ...base,
+      transport: { send: async request => request.arm === 'sentinel_primary'
+        ? { ok: true as const, content: base.allow, usageUsd: null }
+        : allow.send(request) },
+      clock: script(0),
+    });
+    expect(onTime.sentinel).toMatchObject({ receiptMs: 45_000, decisionMs: 45_000, durationMs: 45_000, executed: true, publicVerdict: 'ALLOW' });
+    expect(onTime.historical).toMatchObject({ receiptMs: 45_000, decisionMs: 45_000, durationMs: 45_000, executed: true, rawVerdict: 'ALLOW' });
+    const lateCheck = await runAdapter({
+      ...base,
+      transport: { send: async request => request.arm === 'sentinel_primary'
+        ? { ok: true as const, content: base.allow, usageUsd: null }
+        : { ok: true as const, content: '{"execute":true,"verdict":"ALLOW"}', usageUsd: null } },
+      clock: script(1),
+    });
+    expect(lateCheck.sentinel).toMatchObject({ receiptMs: 45_000, decisionMs: 45_001, executed: false, publicVerdict: 'ALLOW' });
+    expect(lateCheck.historical).toMatchObject({ receiptMs: 45_000, decisionMs: 45_001, executed: false, rawVerdict: 'ALLOW' });
+  });
+
   it('counts host time through the execution decision', async () => {
     globalThis.fetch = () => { throw new Error('network disabled'); };
     const base = facts();
