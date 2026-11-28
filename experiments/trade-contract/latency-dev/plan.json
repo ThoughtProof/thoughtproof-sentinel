@@ -20,6 +20,25 @@
     "retries": 0,
     "timeoutMs": 120000
   },
+  "parameterSource": {
+    "sentinel": {
+      "builder": "buildArmRequest copies MODEL_CONFIG.primary",
+      "temperature": 0,
+      "seed": 42,
+      "max_completion_tokens": 4096,
+      "reasoning_effort": "low",
+      "outputAssumptionNotOnTheBody": 32768
+    },
+    "historicalForReference": {
+      "builder": "historicalHoldoutRequest",
+      "model": "grok-4-fast-reasoning",
+      "temperature": 0.2,
+      "seed": null,
+      "reasoning_effort": null,
+      "max_completion_tokens": null
+    },
+    "softCapStepUsd": 0.05
+  },
   "modelSupport": {
     "sources": [
       "https://docs.x.ai/developers/models/grok-4.6",

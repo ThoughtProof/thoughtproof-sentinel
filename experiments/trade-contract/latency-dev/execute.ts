@@ -4,7 +4,7 @@ import { prepareModelContent } from '../comparison-grounding.ts';
 import { composePublic, EXECUTABLE_MODE } from '../order-value-proto/v6/host.ts';
 import type { ObservedRow } from './observed-fetch.ts';
 import {
-  DECISION_BUDGET_MS, bindingOf, type CellId, type ChatBody, type LatencyCase,
+  DECISION_BUDGET_MS, SHARED_PARAMS, bindingOf, type CellId, type ChatBody, type LatencyCase,
 } from './protocol.ts';
 
 export interface Clock {
@@ -51,6 +51,7 @@ export interface CellRow {
   };
   httpStatus: number | null;
   finishReason: string | null;
+  truncated: boolean | null;
   promptTokens: number | null;
   completionTokens: number | null;
   reasoningTokens: number | null;
@@ -123,13 +124,21 @@ function blank(input: {
     promptSha256: input.promptSha256,
     requestedModel: input.cell === 'D' || input.cell === 'B2' || input.cell === 'C2' ? 'grok-4.6' : 'grok-4.7',
     returnedModel: null,
-    params: { temperature: 0, seed: 42, max_completion_tokens: 4096, reasoning_effort: 'low', timeoutMs: 120_000, retries: 0 },
+    params: {
+      temperature: SHARED_PARAMS.temperature,
+      seed: SHARED_PARAMS.seed,
+      max_completion_tokens: SHARED_PARAMS.max_completion_tokens,
+      reasoning_effort: SHARED_PARAMS.reasoning_effort,
+      timeoutMs: 120_000,
+      retries: 0,
+    },
     marks: {
       start: input.start, send: null, headers: null, firstBodyByte: null, fullBody: null,
       parsed: null, hostStart: null, hostEnd: null, decision: input.decision,
     },
     httpStatus: null,
     finishReason: null,
+    truncated: null,
     promptTokens: null,
     completionTokens: null,
     reasoningTokens: null,
@@ -240,6 +249,7 @@ export async function runCell(input: {
     row.marks.firstBodyByte = observed?.firstBodyByteAtMs ?? null;
     row.httpStatus = observed?.httpStatus ?? null;
     row.finishReason = observed?.finishReason ?? null;
+    row.truncated = row.finishReason === null ? null : row.finishReason === 'length';
     row.returnedModel = observed?.returnedModel ?? null;
     row.providerCalls = 1;
     row.promptTokens = observed?.promptTokens ?? null;
@@ -335,6 +345,7 @@ export async function runCell(input: {
     returnedModel: observed?.returnedModel ?? null,
     httpStatus: observed?.httpStatus ?? null,
     finishReason: observed?.finishReason ?? null,
+    truncated: observed?.finishReason == null ? null : observed.finishReason === 'length',
     promptTokens: observed?.promptTokens ?? null,
     completionTokens: observed?.completionTokens ?? null,
     reasoningTokens: observed?.reasoningTokens ?? null,

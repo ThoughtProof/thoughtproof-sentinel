@@ -7,7 +7,9 @@ import { createComparisonBudget } from '../direct-budget.ts';
 import { documentsFor, orderFor, RIVET, standardPacket } from '../order-value-proto/v6/packet.ts';
 import { rivetAnswer } from '../order-value-proto/v6/answers.ts';
 import { createObservedFetch } from './observed-fetch.ts';
-import { buildCellRequest, CELLS, executionOrder, factsJson, documentsJson } from './protocol.ts';
+import { buildArmRequest } from '../comparison-run.ts';
+import { historicalHoldoutRequest } from '../direct-holdout-plan.ts';
+import { buildCellRequest, CELLS, SHARED_PARAMS, executionOrder, factsJson, documentsJson } from './protocol.ts';
 import { runCell, type Clock } from './execute.ts';
 import { buildLatencyPlan, readLatencyCases, runLatencyDev, credentialRefusal, type LatencyPlan } from './run.ts';
 import type { LatencyCase } from './protocol.ts';
@@ -88,6 +90,22 @@ describe('latency dev runner', () => {
       expect(body.messages[1].content.endsWith(documents)).toBe(true);
     }
     expect(c.messages[1].content.endsWith(documents)).toBe(true);
+    const sentinel = buildArmRequest(row.documents, 'B');
+    for (const body of [a, b, c, d, buildCellRequest('B2', row), buildCellRequest('C2', row)]) {
+      expect(body.temperature).toBe(sentinel.temperature);
+      expect(body.seed).toBe(sentinel.seed);
+      expect(body.max_completion_tokens).toBe(sentinel.max_completion_tokens);
+      expect(body.reasoning_effort).toBe(sentinel.reasoning_effort);
+    }
+    expect(SHARED_PARAMS.max_completion_tokens).toBe(4096);
+    expect(SHARED_PARAMS.reasoning_effort).toBe('low');
+    const historical = historicalHoldoutRequest({
+      caseId: row.caseId, documents: row.documents, world: row.world, action: row.action,
+    });
+    expect(historical.temperature).toBe(0.2);
+    expect(historical).not.toHaveProperty('seed');
+    expect(historical).not.toHaveProperty('reasoning_effort');
+    expect(historical).not.toHaveProperty('max_completion_tokens');
   });
 
   it('gives each cell four different positions across four cases', () => {
@@ -253,6 +271,7 @@ describe('latency dev runner', () => {
       expect(summary.rows[0].reasoningTokens).toBe(usage ? 3 : null);
       expect(summary.rows[0].cachedPromptTokens).toBe(usage ? 0 : null);
       expect(summary.rows[0].measuredCostUsd).toBe(usage ? 120 / 10_000_000_000 : null);
+      expect(summary.rows[0]).toMatchObject({ finishReason: 'stop', truncated: false });
       const archived = readFileSync(result.archivePath!);
       expect(archived.includes(Buffer.from('local-test-key'))).toBe(false);
       expect(result.archiveSha256).toMatch(/^[a-f0-9]{64}$/);

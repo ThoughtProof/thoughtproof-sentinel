@@ -9,7 +9,7 @@ import { monotonicClock, runCell, type CellTransport, type Clock } from './execu
 import { createObservedFetch } from './observed-fetch.ts';
 import {
   MAX_CALLS, MODEL_SUPPORT, SHARED_PARAMS, TRANSPORT_ABORT_MS, asLatencyCase, bindingOf, buildCellRequest,
-  documentsJson, executionOrder, factsJson, malformedField, promptTokensOf, reservationUsd, roundUpCents, sha256,
+  documentsJson, executionOrder, factsJson, malformedField, PARAMETER_SOURCE, promptTokensOf, reservationUsd, roundUpNickel, sha256,
   type LatencyCase,
 } from './protocol.ts';
 
@@ -49,6 +49,7 @@ export interface LatencyPlan {
   evaluateSha256: string;
   ordering: { scheme: string; execution: string };
   params: typeof SHARED_PARAMS;
+  parameterSource: typeof PARAMETER_SOURCE;
   modelSupport: typeof MODEL_SUPPORT;
   softCapUsd: number;
   reservationSumUsd: number;
@@ -117,8 +118,9 @@ export function buildLatencyPlan(cases: readonly LatencyCase[], hashes: { casesS
       execution: 'Sequential and column-major: every case at one position, then the next position. One call each. No warmup and no retry.',
     },
     params: SHARED_PARAMS,
+    parameterSource: PARAMETER_SOURCE,
     modelSupport: MODEL_SUPPORT,
-    softCapUsd: roundUpCents(sum),
+    softCapUsd: roundUpNickel(sum),
     reservationSumUsd: sum,
     anyLongContext,
     requests,

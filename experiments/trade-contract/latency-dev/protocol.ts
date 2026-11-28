@@ -4,7 +4,8 @@ import { armSystemPrompt } from '../comparison-prompt.ts';
 import { COMPARISON_SCHEMA } from '../comparison-schema.ts';
 import { estimatePromptTokens } from '../comparison-budget.ts';
 import type { Document } from '../contract.ts';
-import { HISTORICAL_CRITIC_PROMPT } from '../direct-historical.ts';
+import { HISTORICAL_CRITIC_PROMPT, HISTORICAL_MODEL, HISTORICAL_TEMPERATURE } from '../direct-historical.ts';
+import { MODEL_CONFIG } from '../model-config.ts';
 import type { MandatePacket, OrderUnderReview } from '../order-value-proto/v6/host.ts';
 
 export const CELLS = ['A', 'B', 'C', 'D', 'B2', 'C2'] as const;
@@ -12,7 +13,9 @@ export type CellId = (typeof CELLS)[number];
 
 export const M1 = 'grok-4.7';
 export const M2 = 'grok-4.6';
-export const OUTPUT_BUDGET_TOKENS = 4096;
+/** Copied from the frozen primary body. buildArmRequest does not set its own limit. */
+const SENTINEL = MODEL_CONFIG.primary;
+export const OUTPUT_BUDGET_TOKENS = SENTINEL.max_completion_tokens;
 export const TRANSPORT_ABORT_MS = 120_000;
 export const DECISION_BUDGET_MS = 45_000;
 export const MAX_CALLS = 24;
@@ -22,12 +25,15 @@ export const LONG_CONTEXT_TOKENS = 200_000;
 export const LONG_INPUT_PER_MILLION = 4;
 export const LONG_OUTPUT_PER_MILLION = 12;
 
-/** Shared by every cell. A and D differ only by model id. */
+/**
+ * Shared by every cell. These four values are the frozen holdout-2 v6 Sentinel
+ * body (MODEL_CONFIG.primary via buildArmRequest). A and D differ only by model id.
+ */
 export const SHARED_PARAMS = {
-  temperature: 0,
-  seed: 42,
-  max_completion_tokens: OUTPUT_BUDGET_TOKENS,
-  reasoning_effort: 'low' as const,
+  temperature: SENTINEL.temperature,
+  seed: SENTINEL.seed,
+  max_completion_tokens: SENTINEL.max_completion_tokens,
+  reasoning_effort: SENTINEL.reasoning_effort,
   endpoint: 'https://api.x.ai/v1/chat/completions',
   transport: 'non-streaming',
   tools: false,
@@ -63,6 +69,29 @@ export const MODEL_SUPPORT = {
   },
   openContrasts: [] as string[],
   sharedSchemaLimit: 'The frozen evidence schema uses maxLength 2000000 and maxItems 1024. Structured-outputs guarantees those keywords only to 2048 and 256. Both models receive that same schema. The docs accept the larger schema and then treat the extra constraint as best-effort. This is not a model fallback.',
+} as const;
+
+/** What the historical critic request actually contains. It is not applied to the six cells. */
+export const HISTORICAL_BODY_REFERENCE = {
+  builder: 'historicalHoldoutRequest',
+  model: HISTORICAL_MODEL,
+  temperature: HISTORICAL_TEMPERATURE,
+  seed: null,
+  reasoning_effort: null,
+  max_completion_tokens: null,
+} as const;
+
+export const PARAMETER_SOURCE = {
+  sentinel: {
+    builder: 'buildArmRequest copies MODEL_CONFIG.primary',
+    temperature: SENTINEL.temperature,
+    seed: SENTINEL.seed,
+    max_completion_tokens: SENTINEL.max_completion_tokens,
+    reasoning_effort: SENTINEL.reasoning_effort,
+    outputAssumptionNotOnTheBody: 32_768,
+  },
+  historicalForReference: HISTORICAL_BODY_REFERENCE,
+  softCapStepUsd: 0.05,
 } as const;
 
 const VOTE_ADDENDUM = `Also include the evidence object required by the response schema.
@@ -186,8 +215,11 @@ export function reservationUsd(promptTokens: number): { usd: number; longContext
   return { usd: (promptTokens * input + OUTPUT_BUDGET_TOKENS * output) / 1_000_000, longContext };
 }
 
-export function roundUpCents(usd: number): number {
-  return Math.ceil(Math.round(usd * 1_000_000) / 10_000) / 100;
+/** Round up to the next 0.05 USD. An exact multiple stays unchanged. */
+export function roundUpNickel(usd: number): number {
+  const micros = Math.round(usd * 1_000_000);
+  const step = 50_000;
+  return Math.ceil(micros / step) * step / 1_000_000;
 }
 
 export function cellAt(caseIndex: number, position: number): CellId {
