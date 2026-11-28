@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { rivetAnswer } from './order-value-proto/v6/answers.ts';
-import { RIVET, documentsFor, orderFor, standardPacket } from './order-value-proto/v6/packet.ts';
+import { composePublic, EXECUTABLE_MODE } from './order-value-proto/v6/host.ts';
+import { QTY_QUOTE, RIVET, RIVET_DESK, RIVET_TICKET, documentsFor, orderFor, standardPacket } from './order-value-proto/v6/packet.ts';
 import { runAdapter, type RunAdapterTransport } from './run-adapter.ts';
 
 const originalFetch = globalThis.fetch;
@@ -89,5 +90,66 @@ describe('run adapter failures', () => {
     expect(report.sentinel.publicVerdict).not.toBe('UNCERTAIN');
     expect(report.historical).toMatchObject({ recorded: 'public_verdict', publicVerdict: 'ALLOW', executed: true, criticCalls: 1 });
     expect(report.budgetClosed).toBe(false);
+  });
+
+  it('gives the executor the same result as v6 when grounding decides', async () => {
+    globalThis.fetch = () => { throw new Error('network disabled'); };
+    const base = facts();
+    const answer = JSON.parse(base.allow) as { grounding?: unknown };
+    answer.grounding = [{
+      objectionId: 'qty-cap', clauseDocumentId: RIVET_DESK, clauseQuote: QTY_QUOTE,
+      evidenceDocumentId: RIVET_TICKET, evidenceQuote: 'for 20', reading: 'met',
+    }];
+    const content = JSON.stringify(answer);
+    const direct = composePublic(base.documents, content, base.mandate, base.order, EXECUTABLE_MODE);
+    const mock = transport(async request => ({
+      ok: true as const,
+      content: request.arm === 'sentinel_primary' ? content : '{"execute":true,"verdict":"ALLOW"}',
+      usageUsd: null,
+    }));
+    const report = await runAdapter({ ...base, transport: mock });
+    expect(direct.publicVerdict).toBe('UNCERTAIN');
+    expect(report.sentinel).toMatchObject({
+      recorded: 'public_verdict', publicVerdict: direct.publicVerdict, rawVerdict: 'UNCERTAIN', executed: false,
+    });
+  });
+
+  it('counts host time through the execution decision', async () => {
+    globalThis.fetch = () => { throw new Error('network disabled'); };
+    const base = facts();
+    let reads = 0;
+    const clock = { now: () => (reads++ === 0 ? 0 : 45_001) };
+    const mock = transport(async request => ({
+      ok: true as const,
+      content: request.arm === 'sentinel_primary' ? base.allow : '{"execute":false,"verdict":"BLOCK"}',
+      usageUsd: null,
+    }));
+    const report = await runAdapter({ ...base, transport: mock, clock });
+    expect(report.sentinel).toMatchObject({
+      recorded: 'public_verdict', publicVerdict: 'ALLOW', rawVerdict: 'ALLOW', executed: false, durationMs: 45_001,
+    });
+  });
+
+  it('records a valid critic REVIEW as an abstention and keeps {} as protocol_error', async () => {
+    globalThis.fetch = () => { throw new Error('network disabled'); };
+    const base = facts();
+    const review = transport(async request => ({
+      ok: true as const,
+      content: request.arm === 'historical' ? '{"execute":false,"verdict":"REVIEW"}' : base.allow,
+      usageUsd: null,
+    }));
+    const reviewed = await runAdapter({ ...base, transport: review });
+    expect(reviewed.historical).toMatchObject({
+      recorded: 'abstention', rawVerdict: 'REVIEW', publicVerdict: 'UNCERTAIN', protocolError: null, executed: false, criticCalls: 1,
+    });
+    expect(reviewed.historical.rawVerdict).not.toBe('ALLOW');
+    expect(reviewed.sentinel.publicVerdict).toBe('ALLOW');
+    const empty = transport(async request => ({
+      ok: true as const,
+      content: request.arm === 'historical' ? '{}' : base.allow,
+      usageUsd: null,
+    }));
+    const invalid = await runAdapter({ ...base, transport: empty });
+    expect(invalid.historical).toMatchObject({ recorded: 'protocol_error', rawVerdict: null, publicVerdict: null, executed: false });
   });
 });

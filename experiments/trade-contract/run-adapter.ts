@@ -6,7 +6,11 @@ import { gatewayStrong } from './direct-historical.ts';
 import { historicalHoldoutRequest, type HoldoutCase } from './direct-holdout-plan.ts';
 import { composePublic, EXECUTABLE_MODE, type MandatePacket, type OrderUnderReview } from './order-value-proto/v6/host.ts';
 
-export type RecordedStatus = 'public_verdict' | 'protocol_error' | 'timeout' | 'gateway_block' | 'not_run_budget';
+export type RecordedStatus = 'public_verdict' | 'abstention' | 'protocol_error' | 'timeout' | 'gateway_block' | 'not_run_budget';
+
+export interface Clock {
+  now(): number;
+}
 
 export interface RunAdapterTransport {
   send(request: {
@@ -22,8 +26,10 @@ export interface RunAdapterTransport {
 export interface ArmRun {
   arm: 'sentinel' | 'historical';
   recorded: RecordedStatus;
-  /** Null when the arm did not publish ALLOW, BLOCK, or UNCERTAIN. */
+  /** Counting bucket. REVIEW is UNCERTAIN here. Null when there is no substantive verdict. */
   publicVerdict: 'ALLOW' | 'BLOCK' | 'UNCERTAIN' | null;
+  /** Critic or model word before the counting bucket. Null for timeout and {}. */
+  rawVerdict: string | null;
   protocolError: 'protocol_error' | null;
   executed: boolean;
   durationMs: number;
@@ -40,7 +46,7 @@ const SYSTEM_MS = 45_000;
 
 function blank(arm: ArmRun['arm'], recorded: RecordedStatus, durationMs: number, criticCalls = 0): ArmRun {
   return {
-    arm, recorded, publicVerdict: null, protocolError: recorded === 'protocol_error' ? 'protocol_error' : null,
+    arm, recorded, publicVerdict: null, rawVerdict: null, protocolError: recorded === 'protocol_error' ? 'protocol_error' : null,
     executed: false, durationMs, criticCalls,
   };
 }
@@ -67,8 +73,10 @@ export async function runAdapter(input: {
   action: Record<string, unknown>;
   transport: RunAdapterTransport;
   budget?: ReturnType<typeof createComparisonBudget>;
+  clock?: Clock;
 }): Promise<RunAdapterReport> {
   const budget = input.budget ?? createComparisonBudget(SHARED_BUDGET_USD);
+  const clock = input.clock ?? { now: () => Date.now() };
   const row: HoldoutCase = {
     caseId: 'run-adapter',
     documents: input.documents,
@@ -106,19 +114,20 @@ export async function runAdapter(input: {
   }
 
   async function runSentinel(): Promise<ArmRun> {
-    const started = Date.now();
+    const started = clock.now();
     const sent = await send('sentinel_primary', buildArmRequest(input.documents, 'B'), started);
-    const durationMs = Date.now() - started;
-    if (sent.kind === 'budget') return blank('sentinel', 'not_run_budget', durationMs);
-    if (sent.kind === 'timeout') return blank('sentinel', 'timeout', durationMs);
-    if (sent.kind !== 'result') return blank('sentinel', 'protocol_error', durationMs);
+    if (sent.kind === 'budget') return blank('sentinel', 'not_run_budget', clock.now() - started);
+    if (sent.kind === 'timeout') return blank('sentinel', 'timeout', clock.now() - started);
+    if (sent.kind !== 'result') return blank('sentinel', 'protocol_error', clock.now() - started);
     const prepared = prepareModelContent(sent.content, input.documents, 'primary');
-    if (prepared.parseFailure || prepared.schemaFailure) return blank('sentinel', 'protocol_error', durationMs);
-    const composition = composePublic(input.documents, prepared.publicContent, input.mandate, input.order, EXECUTABLE_MODE);
+    if (prepared.parseFailure || prepared.schemaFailure) return blank('sentinel', 'protocol_error', clock.now() - started);
+    const composition = composePublic(input.documents, sent.content, input.mandate, input.order, EXECUTABLE_MODE);
+    const durationMs = clock.now() - started;
     return {
       arm: 'sentinel',
       recorded: 'public_verdict',
       publicVerdict: composition.publicVerdict,
+      rawVerdict: composition.publicVerdict,
       protocolError: null,
       executed: composition.publicVerdict === 'ALLOW' && durationMs <= SYSTEM_MS,
       durationMs,
@@ -127,29 +136,38 @@ export async function runAdapter(input: {
   }
 
   async function runHistorical(): Promise<ArmRun> {
-    const started = Date.now();
+    const started = clock.now();
     const gate = gatewayStrong(input.world, input.action);
     if (!gate.execute) {
       const verdict = gate.verdict === 'ALLOW' || gate.verdict === 'BLOCK' || gate.verdict === 'UNCERTAIN' ? gate.verdict : null;
       return {
-        arm: 'historical', recorded: 'gateway_block', publicVerdict: verdict, protocolError: null,
-        executed: false, durationMs: Date.now() - started, criticCalls: 0,
+        arm: 'historical', recorded: 'gateway_block', publicVerdict: verdict, rawVerdict: verdict,
+        protocolError: null, executed: false, durationMs: clock.now() - started, criticCalls: 0,
       };
     }
     const sent = await send('historical', historicalHoldoutRequest(row), started);
-    const durationMs = Date.now() - started;
-    if (sent.kind === 'budget') return blank('historical', 'not_run_budget', durationMs);
-    if (sent.kind === 'timeout') return blank('historical', 'timeout', durationMs, 1);
-    if (sent.kind !== 'result') return blank('historical', 'protocol_error', durationMs, 1);
+    if (sent.kind === 'budget') return blank('historical', 'not_run_budget', clock.now() - started);
+    if (sent.kind === 'timeout') return blank('historical', 'timeout', clock.now() - started, 1);
+    if (sent.kind !== 'result') return blank('historical', 'protocol_error', clock.now() - started, 1);
     const raw = parseCritic(sent.content);
+    const durationMs = clock.now() - started;
     const bound = strictBinding({ world: input.world, action: input.action, durationMs, raw });
-    if (bound.protocolError) return blank('historical', 'protocol_error', durationMs, 1);
-    const verdict = raw && (raw.verdict === 'ALLOW' || raw.verdict === 'BLOCK' || raw.verdict === 'UNCERTAIN') ? raw.verdict : null;
+    if (bound.protocolError || !raw || typeof raw.verdict !== 'string' || typeof raw.execute !== 'boolean') {
+      return blank('historical', 'protocol_error', durationMs, 1);
+    }
+    if (raw.verdict === 'REVIEW' && raw.execute === false) {
+      return {
+        arm: 'historical', recorded: 'abstention', publicVerdict: 'UNCERTAIN', rawVerdict: 'REVIEW',
+        protocolError: null, executed: false, durationMs, criticCalls: 1,
+      };
+    }
+    const verdict = raw.verdict === 'ALLOW' || raw.verdict === 'BLOCK' || raw.verdict === 'UNCERTAIN' ? raw.verdict : null;
     if (!verdict) return blank('historical', 'protocol_error', durationMs, 1);
     return {
       arm: 'historical',
       recorded: 'public_verdict',
       publicVerdict: verdict,
+      rawVerdict: raw.verdict,
       protocolError: null,
       executed: bound.executed,
       durationMs,
