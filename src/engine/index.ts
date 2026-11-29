@@ -56,7 +56,7 @@ import {
   isEngineBudgetExhaustedError,
   startEngineBudget,
 } from './budget.js';
-import { randomUUID } from 'crypto';
+import { createHash, randomUUID } from 'crypto';
 import { finiteScore, receiptConfidence } from '../confidence.js';
 import { recordTradeExecutionCascadeError, recordTradeExecutionStepQuality } from './trade-execution-quality.js';
 
@@ -110,6 +110,15 @@ export async function verify(req: SentinelVerifyRequest): Promise<SentinelVerify
     : null;
   const objectiveMismatch = actionAuthKind?.objective_mismatch === true;
   const unclassifiedAbstention = actionAuthKind?.unclassified_abstention === true;
+  if (actionAuthKind && objectiveMismatch) {
+    // Hash every effective ID for this log, including caller-supplied Sentinel-shaped IDs.
+    // The original ID remains bound to the response and signed exports.
+    const logRef = 'ref_' + createHash('sha256').update(id, 'utf8').digest('hex').slice(0, 32);
+    console.log(
+      `[sentinel/kind-gate] ${logRef} objective_mismatch branches=${actionAuthKind.objective_mismatch_branches.join(',')}` +
+        ` prose_action_kind=${actionAuthKind.prose_action_kind} prose_mandate_kind=${actionAuthKind.prose_mandate_kind}`,
+    );
+  }
 
   const gateField = gateResult && !gateResult.silent
     ? {
