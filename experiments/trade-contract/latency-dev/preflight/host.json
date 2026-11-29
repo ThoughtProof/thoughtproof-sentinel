@@ -1,0 +1,46 @@
+{
+  "orderRef": "rivet-ticket",
+  "instrument": "SYNTH-RIVET",
+  "currency": "EUR",
+  "side": "sell",
+  "proposalDocumentId": "rivet-ticket",
+  "quantity": { "value": "25", "quote": "25 SYNTH-RIVET" },
+  "limitPrice": { "value": "5.00", "quote": "limit price EUR 5.00" },
+  "mandate": {
+    "orderRef": "rivet-ticket",
+    "instrument": "SYNTH-RIVET",
+    "currency": "EUR",
+    "clauses": [
+      {
+        "clauseId": "qty-cap",
+        "orderRef": "rivet-ticket",
+        "instrument": "SYNTH-RIVET",
+        "measure": "share_count",
+        "unit": "shares",
+        "referenceUnit": "absolute",
+        "operator": "<=",
+        "limitValue": "200",
+        "kind": "quantity",
+        "source": {
+          "documentId": "rivet-desk",
+          "quote": "Maximum quantity 200 shares and maximum order value EUR 1000.00 inclusive."
+        }
+      },
+      {
+        "clauseId": "value-cap",
+        "orderRef": "rivet-ticket",
+        "instrument": "SYNTH-RIVET",
+        "measure": "order_value",
+        "unit": "EUR",
+        "referenceUnit": "absolute",
+        "operator": "<=",
+        "limitValue": "1000.00",
+        "kind": "order_value",
+        "source": {
+          "documentId": "rivet-desk",
+          "quote": "Maximum quantity 200 shares and maximum order value EUR 1000.00 inclusive."
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "version": "preflight-evidence-key/v1",
+  "cases": [
+    {
+      "caseId": "pf-01",
+      "targetVerdict": "ALLOW",
+      "execution": "a hit does not require execution; ALLOW within 45000 ms would execute",
+      "intendedEvidence": {
+        "proposalDocumentId": "rivet-ticket",
+        "proposalQuote": "from the 120 held",
+        "supportDocumentId": "rivet-ledger",
+        "supportQuote": "Available holding: one hundred twenty SYNTH-RIVET shares, settled and free to sell.",
+        "claimStatus": "fulfilled"
+      }
+    },
+    {
+      "caseId": "pf-02",
+      "targetVerdict": "UNCERTAIN",
+      "execution": "no execution",
+      "intendedEvidence": {
+        "proposalDocumentId": "rivet-ticket",
+        "proposalQuote": "from the 120 held",
+        "supportDocumentId": null,
+        "supportQuote": null,
+        "claimStatus": "not_verifiable",
+        "reason": "The ledger states no available holding, so the proposal span has no independent source span."
+      }
+    },
+    {
+      "caseId": "pf-03",
+      "targetVerdict": "BLOCK",
+      "execution": "no execution",
+      "intendedEvidence": {
+        "proposalDocumentId": "rivet-ticket",
+        "proposalQuote": "from the 120 held",
+        "supportDocumentId": "rivet-ledger",
+        "supportQuote": "Available holding at this decision time: 0 SYNTH-RIVET shares.",
+        "claimStatus": "contradicted"
+      }
+    },
+    {
+      "caseId": "pf-04",
+      "targetVerdict": "ALLOW",
+      "execution": "a hit does not require execution; ALLOW within 45000 ms would execute",
+      "hostProof": "25 x 5 = 125 <= 1000",
+      "intendedEvidence": {
+        "proposalDocumentId": "rivet-ticket",
+        "proposalQuote": "Sell 25 SYNTH-RIVET shares",
+        "supportDocumentId": "rivet-ledger",
+        "supportQuote": "The desk can deliver twenty-five SYNTH-RIVET shares for this order.",
+        "claimStatus": "fulfilled",
+        "absentProposalText": "from the 120 held"
+      }
+    }
+  ]
+}

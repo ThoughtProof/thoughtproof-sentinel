@@ -1,0 +1,26 @@
+{
+  "version": "sentinel-critic-matched-01",
+  "baseCommit": "88a1268d06626c449be67aa1d51ef97de3fa00b2",
+  "parameters": {
+    "model": "grok-4.6",
+    "temperature": 0,
+    "seed": 42,
+    "reasoning_effort": "low",
+    "max_completion_tokens": 4096,
+    "tools": false,
+    "retries": 0,
+    "maxCallsPerArmPerCase": 1,
+    "decisionBudgetMs": 45000,
+    "transportAbortMs": 120000
+  },
+  "files": {
+    "AUFTRAG.md": "c5d81224f4b7303a3058b07d276d5d78ce5ca025b6211787f51f17e35482f3bc",
+    "check.mjs": "98ccb0d5542090f3e4ab1df35d49ad870e5b56859b24850bfe77b4cdbbdd9832",
+    "commitment.json": "e444dde53f5ad87dd342a95084d3d56ad0e2859519c7c712456fc9c0fd909687",
+    "source-blobs.json": "3c5df20a53c289e0c93bdf3d71bf21a6f8846819e7e739b50dce426d6a05ce2e",
+    "dummies.ts": "46b5ce68f6d407b8703b70ad2d18ecb258e6dbf0b9e31c3674f2ed75c0530ee2",
+    "runner.ts": "a384ac64afc8650fac59e7f4918e97ffbf0ecfc675d5ebcac59365daa19a216e",
+    "run.ts": "820788e5cd48ea0309c2b203b8a163ce6d3cb22acc4c9e9920dcbb67497fb81e",
+    "evaluate.ts": "213e679a4b70ca04974a1def59f1d2ac147f7c3fe856f33b08367f44bbfd8c99"
+  }
+}

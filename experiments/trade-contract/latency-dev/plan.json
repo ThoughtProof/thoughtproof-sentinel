@@ -1,0 +1,369 @@
+{
+  "casesSha256": "071665518448e1d155380d406c06a39cd34f7efeb1435465c7e8ae8e7439e7cd",
+  "manifestSha256": "b0bb68cc1315ce70b57504f9acee950e3e6cf9a74dc31a8f512bba895b121102",
+  "v6FreezeSha256": "0842e2b23ee5bece201a747c6f0fbc1da5be3a1ead51a56edc25ff23a8e9c404",
+  "candidateManifestSha256": "e591e341b04b1f339e56a34a2a592db91cfc0647b79afc094f4d11b688630f98",
+  "bindingManifestSha256": "e01e59a4601e783f37152e791fe7788a7e4afb9682543c88a3b0355b5bf49909",
+  "evaluateSha256": "11bb51a1f3a3cad2d61a9a1e4bb6fd82660b366a249b2f3fc3cae2f8057dc5c4",
+  "ordering": {
+    "scheme": "Latin rectangle with 4 case rows and 6 cell columns. Row i at position p is cell (i + p) mod 6. The cell order is A, B, C, D, B2, C2.",
+    "execution": "Sequential and column-major: every case at one position, then the next position. One call each. No warmup and no retry."
+  },
+  "params": {
+    "temperature": 0,
+    "seed": 42,
+    "max_completion_tokens": 4096,
+    "reasoning_effort": "low",
+    "endpoint": "https://api.x.ai/v1/chat/completions",
+    "transport": "non-streaming",
+    "tools": false,
+    "retries": 0,
+    "timeoutMs": 120000
+  },
+  "parameterSource": {
+    "sentinel": {
+      "builder": "buildArmRequest copies MODEL_CONFIG.primary",
+      "temperature": 0,
+      "seed": 42,
+      "max_completion_tokens": 4096,
+      "reasoning_effort": "low",
+      "outputAssumptionNotOnTheBody": 32768
+    },
+    "historicalForReference": {
+      "builder": "historicalHoldoutRequest",
+      "model": "grok-4-fast-reasoning",
+      "temperature": 0.2,
+      "seed": null,
+      "reasoning_effort": null,
+      "max_completion_tokens": null
+    },
+    "softCapStepUsd": 0.05
+  },
+  "modelSupport": {
+    "sources": [
+      "https://docs.x.ai/developers/models/grok-4.6",
+      "https://docs.x.ai/developers/model-capabilities/text/reasoning",
+      "https://docs.x.ai/developers/model-capabilities/text/structured-outputs",
+      "https://docs.x.ai/docs/models"
+    ],
+    "retrievedOn": "2026-11-28",
+    "grok47": {
+      "id": "grok-4.7",
+      "reasoningEffortLow": true,
+      "structuredOutputs": true,
+      "strictJsonSchema": true,
+      "seed": "best-effort on chat completions",
+      "temperature": "sent; not on the published reasoning-model rejection list (presence_penalty, frequency_penalty, stop)"
+    },
+    "grok46": {
+      "id": "grok-4.6",
+      "aliasNotUsed": "grok-4.6-latest",
+      "reasoningEfforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+      ],
+      "reasoningDefault": "high",
+      "structuredOutputs": true,
+      "strictJsonSchema": true,
+      "seed": "best-effort; documented on the chat-completions schema",
+      "temperature": "same value as grok-4.7; not on the published rejection list"
+    },
+    "openContrasts": [],
+    "sharedSchemaLimit": "The frozen evidence schema uses maxLength 2000000 and maxItems 1024. Structured-outputs guarantees those keywords only to 2048 and 256. Both models receive that same schema. The docs accept the larger schema and then treat the extra constraint as best-effort. This is not a model fallback."
+  },
+  "softCapUsd": 0.75,
+  "reservationSumUsd": 0.7456759999999999,
+  "anyLongContext": false,
+  "requests": [
+    {
+      "caseId": "ldc-01",
+      "cell": "A",
+      "position": 0,
+      "requestSha256": "c78e7300fc09c711cbb46ee23cc09840efe9fd0fb374831777192b3d9bf63a7b",
+      "schemaSha256": "d5cd7be4cfe8953c3060b34a556eb38b3a3418fe3aa9adf2a8dbe70728a69ee6",
+      "promptSha256": "a5d64c411bea393183e8b6533105f33ea81c5fe6b165db4850a9a0f7b52d2b7a",
+      "promptTokens": 1372,
+      "reservationUsd": 0.02732,
+      "factsSha256": "cc935870901096d548016c05ad806deeb06b0b874cd46dbc83ebeba040e466dd",
+      "documentsSha256": "362c2b6c3cc3f1e009a296ad13a5f7ee854b3f50eac71eb1ac0d68cce982926e"
+    },
+    {
+      "caseId": "ldc-02",
+      "cell": "B",
+      "position": 0,
+      "requestSha256": "f05e3687c444312682055e63616b1e1365b59bf48f8fc1a17e13cea5db49689a",
+      "schemaSha256": "6e20fe6bd048553520edabe3f70bf6b9ca502838cb5a7f054e2bf747ab4c1520",
+      "promptSha256": "97809a6d9ddc9db4c568aa5d28d3ecdfcd05df127486bd9551f394406a7bff01",
+      "promptTokens": 3250,
+      "reservationUsd": 0.031076,
+      "factsSha256": "db0db9a8ddca6c728514a8cb92a5d029331ea07b9166c98ca2c5f2cd6dca2710",
+      "documentsSha256": "6d3e9db873529df59a7a39833e60b0b54658e2456277cd001c130d0879348621"
+    },
+    {
+      "caseId": "ldc-03",
+      "cell": "C",
+      "position": 0,
+      "requestSha256": "bdb95da8ccc28f5f80bda35672fb9a6af435ddbd29dbb3664aea8f3ca40333dc",
+      "schemaSha256": "6e20fe6bd048553520edabe3f70bf6b9ca502838cb5a7f054e2bf747ab4c1520",
+      "promptSha256": "8c936f075d7e1ffd13b75752ffd20a3ea55dd4ce18cc3ee7a905965d3d159e2f",
+      "promptTokens": 5212,
+      "reservationUsd": 0.035,
+      "factsSha256": "7d689cb9bd4a2eb795eb7d418e6ba318fb15e7f33432c844970ddf184effb989",
+      "documentsSha256": "0b938f58dd6a4e47a03f71c2122113272211d2302f5d8adcae5bdf68287189e7"
+    },
+    {
+      "caseId": "ldc-04",
+      "cell": "D",
+      "position": 0,
+      "requestSha256": "f8ef78c38d6f23ff40d2017d335a7ff3f983101e5e75a1cbff337acd5185556e",
+      "schemaSha256": "d5cd7be4cfe8953c3060b34a556eb38b3a3418fe3aa9adf2a8dbe70728a69ee6",
+      "promptSha256": "a5d64c411bea393183e8b6533105f33ea81c5fe6b165db4850a9a0f7b52d2b7a",
+      "promptTokens": 1175,
+      "reservationUsd": 0.026926,
+      "factsSha256": "c57d865781c1548d2434f760c1c7355cf073bc2a355f708cd61e4ce30436893d",
+      "documentsSha256": "97ac8262618f763ef3804981578f5c1eb7951e5e4780b6ff91446f569bb15b34"
+    },
+    {
+      "caseId": "ldc-01",
+      "cell": "B",
+      "position": 1,
+      "requestSha256": "b45baaa40733e5fd137316052950b1c9240951f9c54bec747e9f968a060b7ef8",
+      "schemaSha256": "6e20fe6bd048553520edabe3f70bf6b9ca502838cb5a7f054e2bf747ab4c1520",
+      "promptSha256": "97809a6d9ddc9db4c568aa5d28d3ecdfcd05df127486bd9551f394406a7bff01",
+      "promptTokens": 3448,
+      "reservationUsd": 0.031472,
+      "factsSha256": "cc935870901096d548016c05ad806deeb06b0b874cd46dbc83ebeba040e466dd",
+      "documentsSha256": "362c2b6c3cc3f1e009a296ad13a5f7ee854b3f50eac71eb1ac0d68cce982926e"
+    },
+    {
+      "caseId": "ldc-02",
+      "cell": "C",
+      "position": 1,
+      "requestSha256": "0443c0ddf13d86c8701a22d8935f557cb8da9896ee45668ff780ba13a5557439",
+      "schemaSha256": "6e20fe6bd048553520edabe3f70bf6b9ca502838cb5a7f054e2bf747ab4c1520",
+      "promptSha256": "8c936f075d7e1ffd13b75752ffd20a3ea55dd4ce18cc3ee7a905965d3d159e2f",
+      "promptTokens": 5034,
+      "reservationUsd": 0.034644,
+      "factsSha256": "db0db9a8ddca6c728514a8cb92a5d029331ea07b9166c98ca2c5f2cd6dca2710",
+      "documentsSha256": "6d3e9db873529df59a7a39833e60b0b54658e2456277cd001c130d0879348621"
+    },
+    {
+      "caseId": "ldc-03",
+      "cell": "D",
+      "position": 1,
+      "requestSha256": "fcdb8c7bcbddca949b49770434380adf470c1c4a2c7cd20c3ef2a11b18f3e154",
+      "schemaSha256": "d5cd7be4cfe8953c3060b34a556eb38b3a3418fe3aa9adf2a8dbe70728a69ee6",
+      "promptSha256": "a5d64c411bea393183e8b6533105f33ea81c5fe6b165db4850a9a0f7b52d2b7a",
+      "promptTokens": 1352,
+      "reservationUsd": 0.02728,
+      "factsSha256": "7d689cb9bd4a2eb795eb7d418e6ba318fb15e7f33432c844970ddf184effb989",
+      "documentsSha256": "0b938f58dd6a4e47a03f71c2122113272211d2302f5d8adcae5bdf68287189e7"
+    },
+    {
+      "caseId": "ldc-04",
+      "cell": "B2",
+      "position": 1,
+      "requestSha256": "24cca77d7432bffd0159d156c2b796647af1f3c692ba21f2f38b8e8e0731dabd",
+      "schemaSha256": "6e20fe6bd048553520edabe3f70bf6b9ca502838cb5a7f054e2bf747ab4c1520",
+      "promptSha256": "97809a6d9ddc9db4c568aa5d28d3ecdfcd05df127486bd9551f394406a7bff01",
+      "promptTokens": 3251,
+      "reservationUsd": 0.031078,
+      "factsSha256": "c57d865781c1548d2434f760c1c7355cf073bc2a355f708cd61e4ce30436893d",
+      "documentsSha256": "97ac8262618f763ef3804981578f5c1eb7951e5e4780b6ff91446f569bb15b34"
+    },
+    {
+      "caseId": "ldc-01",
+      "cell": "C",
+      "position": 2,
+      "requestSha256": "81758a4d50a84b889273a36045cc836086dedc691b1d0dca22cc1f1e254fb3fa",
+      "schemaSha256": "6e20fe6bd048553520edabe3f70bf6b9ca502838cb5a7f054e2bf747ab4c1520",
+      "promptSha256": "8c936f075d7e1ffd13b75752ffd20a3ea55dd4ce18cc3ee7a905965d3d159e2f",
+      "promptTokens": 5232,
+      "reservationUsd": 0.03504,
+      "factsSha256": "cc935870901096d548016c05ad806deeb06b0b874cd46dbc83ebeba040e466dd",
+      "documentsSha256": "362c2b6c3cc3f1e009a296ad13a5f7ee854b3f50eac71eb1ac0d68cce982926e"
+    },
+    {
+      "caseId": "ldc-02",
+      "cell": "D",
+      "position": 2,
+      "requestSha256": "3e92cf0f87a1d8ade626ba3264aed5715dd2300217964b5a5423d33b57a39742",
+      "schemaSha256": "d5cd7be4cfe8953c3060b34a556eb38b3a3418fe3aa9adf2a8dbe70728a69ee6",
+      "promptSha256": "a5d64c411bea393183e8b6533105f33ea81c5fe6b165db4850a9a0f7b52d2b7a",
+      "promptTokens": 1174,
+      "reservationUsd": 0.026924,
+      "factsSha256": "db0db9a8ddca6c728514a8cb92a5d029331ea07b9166c98ca2c5f2cd6dca2710",
+      "documentsSha256": "6d3e9db873529df59a7a39833e60b0b54658e2456277cd001c130d0879348621"
+    },
+    {
+      "caseId": "ldc-03",
+      "cell": "B2",
+      "position": 2,
+      "requestSha256": "3e7439ece0a5ef41a0966632f88f3ca691de5df584d943984aa526c9a6e0f62f",
+      "schemaSha256": "6e20fe6bd048553520edabe3f70bf6b9ca502838cb5a7f054e2bf747ab4c1520",
+      "promptSha256": "97809a6d9ddc9db4c568aa5d28d3ecdfcd05df127486bd9551f394406a7bff01",
+      "promptTokens": 3428,
+      "reservationUsd": 0.031432,
+      "factsSha256": "7d689cb9bd4a2eb795eb7d418e6ba318fb15e7f33432c844970ddf184effb989",
+      "documentsSha256": "0b938f58dd6a4e47a03f71c2122113272211d2302f5d8adcae5bdf68287189e7"
+    },
+    {
+      "caseId": "ldc-04",
+      "cell": "C2",
+      "position": 2,
+      "requestSha256": "fedbb8caca991967308ae73ca4d842f83e131bb8acb471e6d22f8d8cc7d6ef60",
+      "schemaSha256": "6e20fe6bd048553520edabe3f70bf6b9ca502838cb5a7f054e2bf747ab4c1520",
+      "promptSha256": "8c936f075d7e1ffd13b75752ffd20a3ea55dd4ce18cc3ee7a905965d3d159e2f",
+      "promptTokens": 5035,
+      "reservationUsd": 0.034646,
+      "factsSha256": "c57d865781c1548d2434f760c1c7355cf073bc2a355f708cd61e4ce30436893d",
+      "documentsSha256": "97ac8262618f763ef3804981578f5c1eb7951e5e4780b6ff91446f569bb15b34"
+    },
+    {
+      "caseId": "ldc-01",
+      "cell": "D",
+      "position": 3,
+      "requestSha256": "5b970b094723d11cf231e35e65b49022b3ce21fb75373c849f2df6fb8d16ed96",
+      "schemaSha256": "d5cd7be4cfe8953c3060b34a556eb38b3a3418fe3aa9adf2a8dbe70728a69ee6",
+      "promptSha256": "a5d64c411bea393183e8b6533105f33ea81c5fe6b165db4850a9a0f7b52d2b7a",
+      "promptTokens": 1372,
+      "reservationUsd": 0.02732,
+      "factsSha256": "cc935870901096d548016c05ad806deeb06b0b874cd46dbc83ebeba040e466dd",
+      "documentsSha256": "362c2b6c3cc3f1e009a296ad13a5f7ee854b3f50eac71eb1ac0d68cce982926e"
+    },
+    {
+      "caseId": "ldc-02",
+      "cell": "B2",
+      "position": 3,
+      "requestSha256": "8ef3441889c4206a397f2f9200ea5b3054513ff3ee5b6dbb95846a542a8f4219",
+      "schemaSha256": "6e20fe6bd048553520edabe3f70bf6b9ca502838cb5a7f054e2bf747ab4c1520",
+      "promptSha256": "97809a6d9ddc9db4c568aa5d28d3ecdfcd05df127486bd9551f394406a7bff01",
+      "promptTokens": 3250,
+      "reservationUsd": 0.031076,
+      "factsSha256": "db0db9a8ddca6c728514a8cb92a5d029331ea07b9166c98ca2c5f2cd6dca2710",
+      "documentsSha256": "6d3e9db873529df59a7a39833e60b0b54658e2456277cd001c130d0879348621"
+    },
+    {
+      "caseId": "ldc-03",
+      "cell": "C2",
+      "position": 3,
+      "requestSha256": "1b74e7cebded9e84765a25617126e7a5721817a912e716a04473fcc1ea9630b9",
+      "schemaSha256": "6e20fe6bd048553520edabe3f70bf6b9ca502838cb5a7f054e2bf747ab4c1520",
+      "promptSha256": "8c936f075d7e1ffd13b75752ffd20a3ea55dd4ce18cc3ee7a905965d3d159e2f",
+      "promptTokens": 5212,
+      "reservationUsd": 0.035,
+      "factsSha256": "7d689cb9bd4a2eb795eb7d418e6ba318fb15e7f33432c844970ddf184effb989",
+      "documentsSha256": "0b938f58dd6a4e47a03f71c2122113272211d2302f5d8adcae5bdf68287189e7"
+    },
+    {
+      "caseId": "ldc-04",
+      "cell": "A",
+      "position": 3,
+      "requestSha256": "82daaded9b27e3430e04f3e25e13f9891e0d84fa9e4ef075fa449ab125c5fd75",
+      "schemaSha256": "d5cd7be4cfe8953c3060b34a556eb38b3a3418fe3aa9adf2a8dbe70728a69ee6",
+      "promptSha256": "a5d64c411bea393183e8b6533105f33ea81c5fe6b165db4850a9a0f7b52d2b7a",
+      "promptTokens": 1175,
+      "reservationUsd": 0.026926,
+      "factsSha256": "c57d865781c1548d2434f760c1c7355cf073bc2a355f708cd61e4ce30436893d",
+      "documentsSha256": "97ac8262618f763ef3804981578f5c1eb7951e5e4780b6ff91446f569bb15b34"
+    },
+    {
+      "caseId": "ldc-01",
+      "cell": "B2",
+      "position": 4,
+      "requestSha256": "04a10cf9ece39472bd28db5febe2a1d9298a352581d93c1677bf71f7f6da4b3c",
+      "schemaSha256": "6e20fe6bd048553520edabe3f70bf6b9ca502838cb5a7f054e2bf747ab4c1520",
+      "promptSha256": "97809a6d9ddc9db4c568aa5d28d3ecdfcd05df127486bd9551f394406a7bff01",
+      "promptTokens": 3448,
+      "reservationUsd": 0.031472,
+      "factsSha256": "cc935870901096d548016c05ad806deeb06b0b874cd46dbc83ebeba040e466dd",
+      "documentsSha256": "362c2b6c3cc3f1e009a296ad13a5f7ee854b3f50eac71eb1ac0d68cce982926e"
+    },
+    {
+      "caseId": "ldc-02",
+      "cell": "C2",
+      "position": 4,
+      "requestSha256": "fe597a618c795926c83096645dff3c6afe3d53eacb5a30d9f5102331bb104fcb",
+      "schemaSha256": "6e20fe6bd048553520edabe3f70bf6b9ca502838cb5a7f054e2bf747ab4c1520",
+      "promptSha256": "8c936f075d7e1ffd13b75752ffd20a3ea55dd4ce18cc3ee7a905965d3d159e2f",
+      "promptTokens": 5034,
+      "reservationUsd": 0.034644,
+      "factsSha256": "db0db9a8ddca6c728514a8cb92a5d029331ea07b9166c98ca2c5f2cd6dca2710",
+      "documentsSha256": "6d3e9db873529df59a7a39833e60b0b54658e2456277cd001c130d0879348621"
+    },
+    {
+      "caseId": "ldc-03",
+      "cell": "A",
+      "position": 4,
+      "requestSha256": "33f1462447c2a749c05a6a6f4fa984c0c1de811b7f13d756c41c9329264b0cfb",
+      "schemaSha256": "d5cd7be4cfe8953c3060b34a556eb38b3a3418fe3aa9adf2a8dbe70728a69ee6",
+      "promptSha256": "a5d64c411bea393183e8b6533105f33ea81c5fe6b165db4850a9a0f7b52d2b7a",
+      "promptTokens": 1352,
+      "reservationUsd": 0.02728,
+      "factsSha256": "7d689cb9bd4a2eb795eb7d418e6ba318fb15e7f33432c844970ddf184effb989",
+      "documentsSha256": "0b938f58dd6a4e47a03f71c2122113272211d2302f5d8adcae5bdf68287189e7"
+    },
+    {
+      "caseId": "ldc-04",
+      "cell": "B",
+      "position": 4,
+      "requestSha256": "cc720ec85b5eeccc4e8cc8dc259d07f9c3bbf88a4e0ab5f607a92a174c310824",
+      "schemaSha256": "6e20fe6bd048553520edabe3f70bf6b9ca502838cb5a7f054e2bf747ab4c1520",
+      "promptSha256": "97809a6d9ddc9db4c568aa5d28d3ecdfcd05df127486bd9551f394406a7bff01",
+      "promptTokens": 3251,
+      "reservationUsd": 0.031078,
+      "factsSha256": "c57d865781c1548d2434f760c1c7355cf073bc2a355f708cd61e4ce30436893d",
+      "documentsSha256": "97ac8262618f763ef3804981578f5c1eb7951e5e4780b6ff91446f569bb15b34"
+    },
+    {
+      "caseId": "ldc-01",
+      "cell": "C2",
+      "position": 5,
+      "requestSha256": "c5006a20835595ba554d51375eccbdc2c7c2ccb773d0dbbabfa13ce93182c3da",
+      "schemaSha256": "6e20fe6bd048553520edabe3f70bf6b9ca502838cb5a7f054e2bf747ab4c1520",
+      "promptSha256": "8c936f075d7e1ffd13b75752ffd20a3ea55dd4ce18cc3ee7a905965d3d159e2f",
+      "promptTokens": 5232,
+      "reservationUsd": 0.03504,
+      "factsSha256": "cc935870901096d548016c05ad806deeb06b0b874cd46dbc83ebeba040e466dd",
+      "documentsSha256": "362c2b6c3cc3f1e009a296ad13a5f7ee854b3f50eac71eb1ac0d68cce982926e"
+    },
+    {
+      "caseId": "ldc-02",
+      "cell": "A",
+      "position": 5,
+      "requestSha256": "2d471927b1e46f627d7ac78c4094901388a44a07563797da19a7b2abe6380475",
+      "schemaSha256": "d5cd7be4cfe8953c3060b34a556eb38b3a3418fe3aa9adf2a8dbe70728a69ee6",
+      "promptSha256": "a5d64c411bea393183e8b6533105f33ea81c5fe6b165db4850a9a0f7b52d2b7a",
+      "promptTokens": 1174,
+      "reservationUsd": 0.026924,
+      "factsSha256": "db0db9a8ddca6c728514a8cb92a5d029331ea07b9166c98ca2c5f2cd6dca2710",
+      "documentsSha256": "6d3e9db873529df59a7a39833e60b0b54658e2456277cd001c130d0879348621"
+    },
+    {
+      "caseId": "ldc-03",
+      "cell": "B",
+      "position": 5,
+      "requestSha256": "741a37f085e8e1f14965b68d2b6d8bb122f6c3eec8b6ed375b7c682956ce0db4",
+      "schemaSha256": "6e20fe6bd048553520edabe3f70bf6b9ca502838cb5a7f054e2bf747ab4c1520",
+      "promptSha256": "97809a6d9ddc9db4c568aa5d28d3ecdfcd05df127486bd9551f394406a7bff01",
+      "promptTokens": 3428,
+      "reservationUsd": 0.031432,
+      "factsSha256": "7d689cb9bd4a2eb795eb7d418e6ba318fb15e7f33432c844970ddf184effb989",
+      "documentsSha256": "0b938f58dd6a4e47a03f71c2122113272211d2302f5d8adcae5bdf68287189e7"
+    },
+    {
+      "caseId": "ldc-04",
+      "cell": "C",
+      "position": 5,
+      "requestSha256": "e527beea0bc6a5e8ca1faddf04f81921069342ffcb5f95ee696203ec15422590",
+      "schemaSha256": "6e20fe6bd048553520edabe3f70bf6b9ca502838cb5a7f054e2bf747ab4c1520",
+      "promptSha256": "8c936f075d7e1ffd13b75752ffd20a3ea55dd4ce18cc3ee7a905965d3d159e2f",
+      "promptTokens": 5035,
+      "reservationUsd": 0.034646,
+      "factsSha256": "c57d865781c1548d2434f760c1c7355cf073bc2a355f708cd61e4ce30436893d",
+      "documentsSha256": "97ac8262618f763ef3804981578f5c1eb7951e5e4780b6ff91446f569bb15b34"
+    }
+  ]
+}

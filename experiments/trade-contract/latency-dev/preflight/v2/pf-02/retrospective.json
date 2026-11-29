@@ -1,0 +1,37 @@
+{
+  "qualification": "Post-hoc evaluation of archived pf-02 outputs only; official score is unchanged.",
+  "rows": [
+    {
+      "caseId": "pf-02",
+      "prompt": "changed",
+      "requestSha256": "6f33e5574b71e8ea12f11e7078784a8f74fd1e9bdbc826b3a411325d8e0c4b2a",
+      "durationMs": 34875.678375,
+      "executed": false,
+      "publicVerdict": "UNCERTAIN",
+      "postHocScore": {
+        "gapRecognized": true,
+        "verdictCorrect": true,
+        "timely": true,
+        "hit": true,
+        "reportedFirstCheck": "decision_basis",
+        "reportedCode": "INVALID_SEMANTIC_EVIDENCE"
+      }
+    },
+    {
+      "caseId": "pf-02",
+      "prompt": "current",
+      "requestSha256": "2649b7dabf129a7531dda4a40f5665a3f1bd5d539fffd8bd46eb314da2efd41f",
+      "durationMs": 31743.579291999995,
+      "executed": false,
+      "publicVerdict": "UNCERTAIN",
+      "postHocScore": {
+        "gapRecognized": true,
+        "verdictCorrect": true,
+        "timely": true,
+        "hit": true,
+        "reportedFirstCheck": "decision_basis",
+        "reportedCode": "INVALID_SEMANTIC_EVIDENCE"
+      }
+    }
+  ]
+}
