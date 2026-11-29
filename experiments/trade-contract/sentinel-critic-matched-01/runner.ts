@@ -76,6 +76,7 @@ export interface ArchiveRow {
   measuredCostUsd: number | null;
   openReservationUsd: number | null;
   protocolStatus: string;
+  errorClass: string | null;
   missing: boolean;
   raw: string | null;
 }
@@ -153,18 +154,18 @@ export async function runMatched(input: {
       rows.push({ ...empty(slot, start, decision, 'gateway_block', false), gatewayStatus: gate.verdict, protocolStatus: 'gateway_block' });
       continue;
     }
-    const planned = dryRun([row], [slot]).requests[0];
-    if (slot.requestSha256 !== undefined && planned.requestSha256 !== slot.requestSha256) {
+    const body = buildCellRequest(CELL[slot.arm], row);
+    const bytes = JSON.stringify(body);
+    if (slot.requestSha256 !== undefined && sha256(bytes) !== slot.requestSha256) {
       stoppedAt = key;
       break;
     }
-    const ticket = budget.tryReserve(planned.reservationUsd);
+    const ticket = budget.tryReserve(reservationUsd(estimatePromptTokens(bytes)).usd);
     if (!ticket) {
       const decision = clock.now();
       rows.push({ ...empty(slot, start, decision, 'missing', true), protocolStatus: 'not_run_budget' });
       continue;
     }
-    const body = buildCellRequest(CELL[slot.arm], row);
     const sent = await input.transport.send({ body, timeoutMs: TRANSPORT_ABORT_MS, caseId: slot.caseId, arm: slot.arm });
     providerCalls += 1;
     const receipt = clock.now();
@@ -183,13 +184,17 @@ export async function runMatched(input: {
       try {
         parsed = JSON.parse(sent.content);
       } catch {
-        parsed = null;
+        parsed = undefined;
         protocolStatus = 'parse_error';
         schemaStatus = 'schema_error';
       }
-      if (parsed && slot.arm === 'sentinel') {
+      if (protocolStatus === 'public_verdict' && (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed))) {
+        protocolStatus = 'protocol_error';
+        schemaStatus = 'schema_error';
+        publicVerdict = null;
+      } else if (protocolStatus === 'public_verdict' && slot.arm === 'sentinel') {
         const record = parsed as { evidence?: unknown; verdict?: unknown };
-        if (!record.evidence || typeof record.evidence !== 'object') {
+        if (!record.evidence || typeof record.evidence !== 'object' || record.evidence === null) {
           protocolStatus = 'protocol_error';
           schemaStatus = 'schema_error';
         } else {
@@ -203,29 +208,30 @@ export async function runMatched(input: {
             publicVerdict = null;
           }
         }
-      } else if (parsed && slot.arm === 'critic') {
+      } else if (protocolStatus === 'public_verdict' && slot.arm === 'critic') {
+        const record = parsed as { execute?: unknown; verdict?: unknown };
         hostStatus = 'strict_binding';
+        const bound = strictBinding({
+          world: row.world, action: row.action, durationMs: Number.POSITIVE_INFINITY,
+          raw: { execute: record.execute, verdict: record.verdict },
+        });
+        if (bound.protocolError) {
+          protocolStatus = 'protocol_error';
+          publicVerdict = null;
+        } else if (record.verdict === 'REVIEW' && record.execute === false) {
+          protocolStatus = 'abstention';
+          publicVerdict = 'UNCERTAIN';
+        } else publicVerdict = verdictOf(record.verdict);
       }
       if (sent.usageUsd === null || !Number.isFinite(sent.usageUsd)) budget.keep(ticket);
       else budget.commitMeasured(ticket, sent.usageUsd);
     }
     const decision = clock.now();
     const durationMs = decision - start;
-    if (sent.ok && slot.arm === 'critic' && protocolStatus === 'public_verdict') {
-      const record = JSON.parse(sent.content) as { execute?: unknown; verdict?: unknown };
-      const bound = strictBinding({ world: row.world, action: row.action, durationMs, raw: { execute: record.execute, verdict: record.verdict } });
-      if (bound.protocolError) {
-        protocolStatus = 'protocol_error';
-        publicVerdict = null;
-      } else if (record.verdict === 'REVIEW' && record.execute === false) {
-        protocolStatus = 'abstention';
-        publicVerdict = 'UNCERTAIN';
-      } else publicVerdict = verdictOf(record.verdict);
-    }
     const executed = publicVerdict === 'ALLOW' && durationMs <= DECISION_BUDGET_MS && protocolStatus === 'public_verdict';
     const ledger = budget.snapshot();
     rows.push({
-      caseId: slot.caseId, arm: slot.arm, commit: input.commit ?? null, requestSha256: planned.requestSha256,
+      caseId: slot.caseId, arm: slot.arm, commit: input.commit ?? null, requestSha256: sha256(bytes),
       requestedModel: PARAMETERS.model, returnedModel: sent.ok ? sent.returnedModel ?? null : null,
       marks: { start, receipt, decision }, durationMs, publicVerdict, executed,
       gatewayStatus: gate.verdict, transportStatus: sent.ok ? 'ok' : sent.reason, schemaStatus, hostStatus,
@@ -236,7 +242,7 @@ export async function runMatched(input: {
       cachedPromptTokens: sent.ok ? sent.cachedPromptTokens ?? null : null,
       measuredCostUsd: sent.ok && typeof sent.usageUsd === 'number' ? sent.usageUsd : null,
       openReservationUsd: sent.ok && typeof sent.usageUsd === 'number' ? 0 : ticket.estimateUsd,
-      protocolStatus, missing: false, raw,
+      protocolStatus, errorClass: protocolStatus === 'public_verdict' ? null : protocolStatus, missing: false, raw,
     });
     void ledger;
   }
@@ -260,7 +266,7 @@ function empty(slot: ScheduleSlot, start: number, decision: number, protocolStat
     marks: { start, receipt: null, decision }, durationMs: decision - start,
     publicVerdict: null, executed: false, gatewayStatus: 'not_run', transportStatus: null, schemaStatus: null, hostStatus: null,
     httpStatus: null, promptTokens: null, completionTokens: null, reasoningTokens: null, cachedPromptTokens: null,
-    measuredCostUsd: null, openReservationUsd: null, protocolStatus, missing, raw: null,
+    measuredCostUsd: null, openReservationUsd: null, protocolStatus, errorClass: protocolStatus === 'public_verdict' ? null : protocolStatus, missing, raw: null,
   };
 }
 
