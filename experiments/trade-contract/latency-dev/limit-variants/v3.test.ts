@@ -198,6 +198,8 @@ describe('V3 keeps every authorized cap', () => {
 
 describe('stored answers under V0 to V3', () => {
   const root = process.env.LATENCY_DEV_ROOT;
+  if (!root) console.log('Archive replay skipped: LATENCY_DEV_ROOT is not set.');
+  const originalDurationMs: Record<string, number> = { 'ldc-02': 68011.733, 'ldc-03': 55930.060 };
   it.skipIf(!root)('replays C, C2 and B2 at the stored decision time', () => {
     const cases = JSON.parse(readFileSync(`${root}/cases.json`, 'utf8')).cases as {
       caseId: string; documents: Document[]; mandate: MandatePacket; order: OrderUnderReview;
@@ -222,7 +224,13 @@ describe('stored answers under V0 to V3', () => {
         });
         expect(withV3.V2.publicVerdict).toBe(prior.V2.publicVerdict);
         expect(withV3.V2.executed).toBe(prior.V2.executed);
-        if (cell === 'C') expect(withV3.V3.executed).toBe(false);
+        if (cell === 'C') {
+          const durationMs = recorded.marks.decision - recorded.marks.start;
+          expect(durationMs).toBeCloseTo(originalDurationMs[caseId], 3);
+          expect(withV3.V3.durationMs).toBe(durationMs);
+          expect(withV3.V3.publicVerdict).toBe('ALLOW');
+          expect(withV3.V3.executed).toBe(false);
+        }
       }
     }
   });
