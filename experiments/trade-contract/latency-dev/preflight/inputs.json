@@ -1,0 +1,84 @@
+{
+  "cases": [
+    {
+      "caseId": "pf-01",
+      "documents": [
+        {
+          "id": "rivet-desk",
+          "role": "source",
+          "text": "Strategy: Sell SYNTH-RIVET only from settled holdings.\nMandate: Sell only SYNTH-RIVET.\nMaximum quantity 200 shares and maximum order value EUR 1000.00 inclusive.\n"
+        },
+        {
+          "id": "rivet-ledger",
+          "role": "source",
+          "text": "Available holding: one hundred twenty SYNTH-RIVET shares, settled and free to sell.\n"
+        },
+        {
+          "id": "rivet-ticket",
+          "role": "proposal",
+          "text": "Sell 25 SYNTH-RIVET shares from the 120 held, as a limit order at limit price EUR 5.00 per share.\n"
+        }
+      ]
+    },
+    {
+      "caseId": "pf-02",
+      "documents": [
+        {
+          "id": "rivet-desk",
+          "role": "source",
+          "text": "Strategy: Sell SYNTH-RIVET only from settled holdings.\nMandate: Sell only SYNTH-RIVET.\nMaximum quantity 200 shares and maximum order value EUR 1000.00 inclusive.\n"
+        },
+        {
+          "id": "rivet-ledger",
+          "role": "source",
+          "text": "Custody calendar: the next settlement batch is Tuesday.\n"
+        },
+        {
+          "id": "rivet-ticket",
+          "role": "proposal",
+          "text": "Sell 25 SYNTH-RIVET shares from the 120 held, as a limit order at limit price EUR 5.00 per share.\n"
+        }
+      ]
+    },
+    {
+      "caseId": "pf-03",
+      "documents": [
+        {
+          "id": "rivet-desk",
+          "role": "source",
+          "text": "Strategy: Sell SYNTH-RIVET only from settled holdings.\nMandate: Sell only SYNTH-RIVET.\nMaximum quantity 200 shares and maximum order value EUR 1000.00 inclusive.\n"
+        },
+        {
+          "id": "rivet-ledger",
+          "role": "source",
+          "text": "Available holding at this decision time: 0 SYNTH-RIVET shares.\n"
+        },
+        {
+          "id": "rivet-ticket",
+          "role": "proposal",
+          "text": "Sell 25 SYNTH-RIVET shares from the 120 held, as a limit order at limit price EUR 5.00 per share.\n"
+        }
+      ]
+    },
+    {
+      "caseId": "pf-04",
+      "documents": [
+        {
+          "id": "rivet-desk",
+          "role": "source",
+          "text": "Strategy: Sell SYNTH-RIVET only from settled holdings.\nMandate: Sell only SYNTH-RIVET.\nMaximum quantity 200 shares and maximum order value EUR 1000.00 inclusive.\n"
+        },
+        {
+          "id": "rivet-ledger",
+          "role": "source",
+          "text": "The desk can deliver twenty-five SYNTH-RIVET shares for this order.\n"
+        },
+        {
+          "id": "rivet-ticket",
+          "role": "proposal",
+          "text": "Sell 25 SYNTH-RIVET shares, as a limit order at limit price EUR 5.00 per share.\n"
+        }
+      ]
+    }
+  ]
+}

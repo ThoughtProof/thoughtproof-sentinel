@@ -1,0 +1,11 @@
+{
+  "keySha256": "209ea191c5d25d6fe3cc46001cfb9ef27b713fa2afc67cbe085b3d48c523d9ae",
+  "inputFileSha256": "c76a7614b2d68e0fa7d29f27cb86e93fc7a04dd93a03419183a2a3bfe1fdc183",
+  "hostFileSha256": "519541ea7a6ef51071deede434a2fc24ae875e8a198ebd058910aa2744364fe4",
+  "inputs": [
+    { "caseId": "pf-01", "sha256": "da9144f7a00b24d3834d51b549bc52842d41d1769c86100ac3d6eec6cd9a3928" },
+    { "caseId": "pf-02", "sha256": "efad580438bc3246030a4a0eacdbc3f653ea54c10cfc52c8e2965220e7c3719d" },
+    { "caseId": "pf-03", "sha256": "5eabb6ec746c5a49627e70cd9de22991b4f0da5cfba2de6c59d5e9a75fd1ad48" },
+    { "caseId": "pf-04", "sha256": "51f09bcf045396868ef632fb2404bee5c0a696e74380ff4fbfc3693f19af9bd0" }
+  ]
+}
