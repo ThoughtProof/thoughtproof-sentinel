@@ -79,16 +79,25 @@ function gate(documents: readonly Document[], content: unknown): { checks: { che
   };
 }
 
+function applicableClauses(mandate: MandatePacket, order: OrderUnderReview): AuthorizedClause[] {
+  return mandate.clauses.filter(clause => clause.orderRef === order.orderRef && clause.instrument === order.instrument);
+}
+
 /** Remove only mapped limits. Keep a quote while any authorized cap in it is unmapped. */
-function residue(content: ModelContent, matchedClauseIds: ReadonlyMap<string, string>, mandate: MandatePacket, documents: readonly Document[]): ModelContent {
+function residue(
+  content: ModelContent, matchedClauseIds: ReadonlyMap<string, string>, mandate: MandatePacket,
+  order: OrderUnderReview, documents: readonly Document[],
+): ModelContent {
   const next = JSON.parse(JSON.stringify(content)) as ModelContent;
   const matchedLimitIds = new Set(matchedClauseIds.keys());
   const mappedClauses = new Set(matchedClauseIds.values());
+  const applicable = applicableClauses(mandate, order);
+  const assignedCount = applicable.filter(clause => mappedClauses.has(clause.clauseId)).length;
   next.requirements = (next.requirements ?? []).map(requirement => ({
     ...requirement,
     quotes: (requirement.quotes ?? []).filter(quote => {
       if (!hasBoundComparison(quote.quote)) return true;
-      const present = mandate.clauses.filter(clause => clause.orderRef === mandate.orderRef && clauseInQuote(clause, quote, documents));
+      const present = applicable.filter(clause => clauseInQuote(clause, quote, documents));
       if (present.length === 0) return true;
       return present.some(clause => !mappedClauses.has(clause.clauseId));
     }),
@@ -97,8 +106,11 @@ function residue(content: ModelContent, matchedClauseIds: ReadonlyMap<string, st
   const boundLeft = (next.requirements ?? []).some(requirement => (requirement.quotes ?? []).some(quote => hasBoundComparison(quote.quote)));
   if (next.limits.length === 0 && !boundLeft) {
     const documentIds = documents.map(document => document.id);
+    const mandateStillBinds = applicable.length > 0 && assignedCount === 0;
     next.applicability = (next.applicability ?? []).map(row => row.checkId === 'numeric_limits'
-      ? { ...row, status: 'not_applicable', basis: 'none_in_complete_scope', complete: true, documentIds }
+      ? mandateStillBinds
+        ? { ...row, status: 'applicable', basis: 'explicit_items', complete: true, documentIds }
+        : { ...row, status: 'not_applicable', basis: 'none_in_complete_scope', complete: true, documentIds }
       : row);
     next.detection = (next.detection ?? []).map(row => row.checkId === 'numeric_limits'
       ? { ...row, state: 'complete', result: 'none' }
@@ -138,7 +150,7 @@ export function runV3(input: {
     input.mandate, input.order, input.documents,
   );
   const matched = new Map(assigned.map(item => [item.limitId, item.clauseId]));
-  const residueGate = gate(input.documents, residue(original, matched, input.mandate, input.documents));
+  const residueGate = gate(input.documents, residue(original, matched, input.mandate, input.order, input.documents));
   const numeric = aggregate([
     residueGate.checks.find(check => check.checkId === 'numeric_limits')?.status ?? 'not_verifiable',
     ...applicable.map(proof => proof.status),

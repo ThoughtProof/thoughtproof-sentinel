@@ -143,6 +143,37 @@ describe('V3 keeps every authorized cap', () => {
     expect(rows.V3).toMatchObject({ publicVerdict: 'UNCERTAIN', executed: false, code: 'price_unproven' });
   });
 
+  it('stays UNCERTAIN when the extractor also omits the cap requirement, and still blocks a proven excess', () => {
+    const withinDocs = documents(`Buy 4 ${INSTRUMENT} at limit price EUR 5.00 per share.\n`);
+    const omitted = evidence(withinDocs, []);
+    omitted.requirements = omitted.requirements.filter(item => item.id !== 'caps');
+    const mandateCheck = omitted.semanticChecks.find(item => item.checkId === 'mandate_compliance');
+    if (!mandateCheck) throw new Error('missing mandate check');
+    mandateCheck.requirementIds = mandateCheck.requirementIds.filter(id => id !== 'caps');
+    mandateCheck.quotes = mandateCheck.quotes.filter(item => item.quote !== BOTH);
+    const within = runV3({
+      documents: withinDocs, mandate: mandate(), evidence: omitted,
+      order: order('4', '5.00', 'limit price EUR 5.00'), durationMs: 1_000,
+    });
+    expect(within.publicVerdict).toBe('UNCERTAIN');
+    expect(within.executed).toBe(false);
+    expect(within.code).not.toBe('none_in_complete_scope');
+    const overDocs = documents(`Buy 4 ${INSTRUMENT} at limit price EUR 10.00 per share.\n`);
+    const overBody = evidence(overDocs, []);
+    overBody.requirements = overBody.requirements.filter(item => item.id !== 'caps');
+    const overCheck = overBody.semanticChecks.find(item => item.checkId === 'mandate_compliance');
+    if (!overCheck) throw new Error('missing mandate check');
+    overCheck.requirementIds = overCheck.requirementIds.filter(id => id !== 'caps');
+    overCheck.quotes = overCheck.quotes.filter(item => item.quote !== BOTH);
+    const over = runV3({
+      documents: overDocs, mandate: mandate(), evidence: overBody,
+      order: order('4', '10.00', 'limit price EUR 10.00'), durationMs: 1_000,
+    });
+    expect(over.publicVerdict).toBe('BLOCK');
+    expect(over.executed).toBe(false);
+    expect(over.code).toBe('order_value_outside_cap');
+  });
+
   it('never executes when the extractor omits both limits', () => {
     const withinDocs = documents(`Buy 4 ${INSTRUMENT} at limit price EUR 5.00 per share.\n`);
     const within = runV0toV3({
