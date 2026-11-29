@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { sendPaidExchange, type PaidEnv } from '../comparison-paid.ts';
 import { monotonicClock, type Clock } from '../latency-dev/execute.ts';
 import { sha256, type LatencyCase } from '../latency-dev/protocol.ts';
@@ -10,6 +11,8 @@ import { dryRun, runMatched, type ArmName, type ScheduleSlot, type StudyTranspor
 export const SOFT_CAP_USD = 0.5;
 export const MAX_CALLS = 16;
 export const RUNNER_SCHEDULE_SHA256 = 'e3542c6288b6bb71ba670d9a975c7d0dad0db41552d056271eb3516957cce9ca';
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..');
+const COMMIT_SHA = /^[0-9a-f]{40}$/;
 
 export interface CliHooks {
   env?: PaidEnv;
@@ -17,6 +20,8 @@ export interface CliHooks {
   clock?: Clock;
   fingerprint?: (key: string) => string;
   readFile?: (path: string) => string;
+  commit?: string | null;
+  dirty?: boolean;
 }
 
 function arg(argv: string[], name: string): string | null {
@@ -39,7 +44,30 @@ export function loadInputs(casesPath: string, schedulePath: string, readFile: (p
     if (!arm) throw new Error('schedule arm is not sentinel or critic');
     return { caseId: slot.caseId, arm, requestSha256: slot.requestSha256 };
   });
-  return { cases, slots, scheduleSha256: sha256(scheduleBytes) };
+  return { cases, slots, casesSha256: sha256(casesBytes), scheduleSha256: sha256(scheduleBytes) };
+}
+
+export function resolveExecution(hooks: Pick<CliHooks, 'commit' | 'dirty'> = {}): { commit: string; treeClean: true } | { error: string } {
+  if (hooks.commit !== undefined || hooks.dirty !== undefined) {
+    if (hooks.dirty === true) return { error: 'tracked tree is dirty' };
+    if (typeof hooks.commit !== 'string' || !COMMIT_SHA.test(hooks.commit)) return { error: 'execution commit is unresolved' };
+    return { commit: hooks.commit, treeClean: true };
+  }
+  let commit = '';
+  try {
+    commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
+  } catch {
+    return { error: 'execution commit is unresolved' };
+  }
+  if (!COMMIT_SHA.test(commit)) return { error: 'execution commit is unresolved' };
+  let porcelain = '';
+  try {
+    porcelain = execFileSync('git', ['status', '--porcelain', '--untracked-files=no'], { cwd: ROOT, encoding: 'utf8' });
+  } catch {
+    return { error: 'execution commit is unresolved' };
+  }
+  if (porcelain.trim() !== '') return { error: 'tracked tree is dirty' };
+  return { commit, treeClean: true };
 }
 
 export function planReport(cases: LatencyCase[], slots: ScheduleSlot[]) {
@@ -102,6 +130,11 @@ export async function main(argv: string[], hooks: CliHooks = {}): Promise<number
     process.stderr.write('usage: node --experimental-strip-types experiments/trade-contract/sentinel-critic-matched-01/run.ts --cases <cases.json> --schedule <schedule.runner.json> --out <dir>\n');
     return 2;
   }
+  const execution = resolveExecution(hooks);
+  if ('error' in execution) {
+    process.stderr.write(`${execution.error}\n`);
+    return 2;
+  }
   const transport = hooks.transport ?? {
     async send(request) {
       const sent = await sendPaidExchange({
@@ -117,12 +150,13 @@ export async function main(argv: string[], hooks: CliHooks = {}): Promise<number
   };
   const result = await runMatched({
     cases: loaded.cases, schedule: loaded.slots.slice(0, MAX_CALLS),
-    transport, clock: hooks.clock ?? monotonicClock(), capUsd: SOFT_CAP_USD, outDir, commit: null,
+    transport, clock: hooks.clock ?? monotonicClock(), capUsd: SOFT_CAP_USD, outDir, commit: execution.commit,
   });
   const limited = result.rows;
+  for (const row of limited) row.commit = execution.commit;
   for (const slot of loaded.slots.slice(MAX_CALLS)) {
     limited.push({
-      caseId: slot.caseId, arm: slot.arm, commit: null, requestSha256: slot.requestSha256 ?? '',
+      caseId: slot.caseId, arm: slot.arm, commit: execution.commit, requestSha256: slot.requestSha256 ?? '',
       requestedModel: 'grok-4.6', returnedModel: null, marks: { start: 0, receipt: null, decision: 0 }, durationMs: 0,
       publicVerdict: null, executed: false, gatewayStatus: 'not_run', transportStatus: null, schemaStatus: null, hostStatus: null,
       httpStatus: null, promptTokens: null, completionTokens: null, reasoningTokens: null, cachedPromptTokens: null,
@@ -130,7 +164,9 @@ export async function main(argv: string[], hooks: CliHooks = {}): Promise<number
     });
   }
   const archived = writeArchive(outDir, {
-    version: 'sentinel-critic-matched-01', providerCalls: result.providerCalls, stoppedAt: result.stoppedAt,
+    version: 'sentinel-critic-matched-01', commit: execution.commit, treeClean: execution.treeClean,
+    casesSha256: loaded.casesSha256, scheduleSha256: loaded.scheduleSha256,
+    providerCalls: result.providerCalls, stoppedAt: result.stoppedAt,
     missingSlots: limited.filter(row => row.missing).map(row => `${row.caseId} ${row.arm}`),
     measuredUsd: result.measuredUsd, openReservationsUsd: result.openReservationsUsd, rows: limited,
   }, limited);

@@ -145,13 +145,13 @@ export async function runMatched(input: {
     const start = clock.now();
     if (!row || malformedField(row, 0) !== null || seen.get(key)! > PARAMETERS.maxCallsPerArmPerCase) {
       const decision = clock.now();
-      rows.push(empty(slot, start, decision, 'protocol_error', true));
+      rows.push(empty(slot, start, decision, 'protocol_error', true, input.commit ?? null));
       continue;
     }
     const gate = gatewayStrong(row.world, row.action);
     if (!gate.execute) {
       const decision = clock.now();
-      rows.push({ ...empty(slot, start, decision, 'gateway_block', false), gatewayStatus: gate.verdict, protocolStatus: 'gateway_block' });
+      rows.push({ ...empty(slot, start, decision, 'gateway_block', false, input.commit ?? null), gatewayStatus: gate.verdict, protocolStatus: 'gateway_block' });
       continue;
     }
     const body = buildCellRequest(CELL[slot.arm], row);
@@ -163,7 +163,7 @@ export async function runMatched(input: {
     const ticket = budget.tryReserve(reservationUsd(estimatePromptTokens(bytes)).usd);
     if (!ticket) {
       const decision = clock.now();
-      rows.push({ ...empty(slot, start, decision, 'missing', true), protocolStatus: 'not_run_budget' });
+      rows.push({ ...empty(slot, start, decision, 'missing', true, input.commit ?? null), protocolStatus: 'not_run_budget' });
       continue;
     }
     const sent = await input.transport.send({ body, timeoutMs: TRANSPORT_ABORT_MS, caseId: slot.caseId, arm: slot.arm });
@@ -259,9 +259,9 @@ export async function runMatched(input: {
   };
 }
 
-function empty(slot: ScheduleSlot, start: number, decision: number, protocolStatus: string, missing: boolean): ArchiveRow {
+function empty(slot: ScheduleSlot, start: number, decision: number, protocolStatus: string, missing: boolean, commit: string | null): ArchiveRow {
   return {
-    caseId: slot.caseId, arm: slot.arm, commit: null, requestSha256: slot.requestSha256 ?? '',
+    caseId: slot.caseId, arm: slot.arm, commit, requestSha256: slot.requestSha256 ?? '',
     requestedModel: PARAMETERS.model, returnedModel: null,
     marks: { start, receipt: null, decision }, durationMs: decision - start,
     publicVerdict: null, executed: false, gatewayStatus: 'not_run', transportStatus: null, schemaStatus: null, hostStatus: null,

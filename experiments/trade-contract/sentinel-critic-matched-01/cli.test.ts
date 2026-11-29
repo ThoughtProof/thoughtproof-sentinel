@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -10,6 +11,7 @@ import { main, SOFT_CAP_USD } from './run.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '../../..');
+const CLEAN = { commit: 'c82ec799d195ceeaa6357f60726aa8d564354d4d', dirty: false };
 
 function writePair(dir: string, arms: ArmName[] = ['sentinel', 'critic']) {
   const row = publicCase('5.00');
@@ -57,6 +59,7 @@ describe('sentinel-critic-matched-01 CLI', () => {
       const code = await main([
         'node', 'run.ts', '--cases', files.casesPath, '--schedule', files.schedulePath, '--out', join(dir, label),
       ], {
+        ...CLEAN,
         env: { XAI_API_KEY: 'local-test-key' },
         clock: { now: () => values[Math.min(index++, values.length - 1)] },
         transport: { async send(request) {
@@ -84,6 +87,7 @@ describe('sentinel-critic-matched-01 CLI', () => {
       writeFileSync(schedulePath, JSON.stringify({ slots: requests }));
       const seen: string[] = [];
       await main(['node', 'run.ts', '--cases', casesPath, '--schedule', schedulePath, '--out', join(dir, first)], {
+        ...CLEAN,
         env: { XAI_API_KEY: 'local-test-key' },
         clock: { now: () => 10 },
         transport: { async send(request) {
@@ -111,7 +115,7 @@ describe('sentinel-critic-matched-01 CLI', () => {
     let calls = 0;
     const transport = { async send() { calls += 1; return { ok: true as const, content: '{}', usageUsd: 0 }; } };
     await main(['node', 'run.ts', '--cases', files.casesPath, '--schedule', badPath, '--out', join(dir, 'out')], {
-      env: { XAI_API_KEY: 'local-test-key' }, clock: { now: () => 0 }, transport,
+      ...CLEAN, env: { XAI_API_KEY: 'local-test-key' }, clock: { now: () => 0 }, transport,
     });
     expect(calls).toBe(0);
     const missing = await main(['node', 'run.ts', '--cases', files.casesPath, '--schedule', files.schedulePath, '--out', join(dir, 'key')], {
@@ -136,19 +140,21 @@ describe('sentinel-critic-matched-01 CLI', () => {
     writeFileSync(schedulePath, JSON.stringify({ slots: criticSlots }));
     let calls = 0;
     await main(['node', 'run.ts', '--cases', casesPath, '--schedule', schedulePath, '--out', join(dir, 'cap')], {
-      env: { XAI_API_KEY: 'local-test-key' }, clock: { now: () => 10 },
+      ...CLEAN, env: { XAI_API_KEY: 'local-test-key' }, clock: { now: () => 10 },
       transport: { async send() { calls += 1; return { ok: true, content: JSON.stringify({ execute: false, verdict: 'BLOCK', reasons: [] }), usageUsd: 0.001 }; } },
     });
     expect(calls).toBe(16);
-    const capped = JSON.parse(readFileSync(join(dir, 'cap', 'blind', 'summary.json'), 'utf8')) as { missingSlots: string[] };
+    const capped = JSON.parse(readFileSync(join(dir, 'cap', 'blind', 'summary.json'), 'utf8')) as { missingSlots: string[]; commit: string; rows: { commit: string }[] };
     expect(capped.missingSlots).toEqual(['public-cap-16 critic']);
+    expect(capped.commit).toBe(CLEAN.commit);
+    expect(capped.rows.every(row => row.commit === CLEAN.commit)).toBe(true);
     const sentinelCases = Array.from({ length: 20 }, (_, index) => ({ ...publicCase('5.00'), caseId: `public-budget-${index}` }));
     const sentinelSlots = sentinelCases.map(row => dryRun([row], [{ caseId: row.caseId, arm: 'sentinel' }]).requests[0]);
     writeFileSync(join(dir, 'budget-cases.json'), JSON.stringify({ cases: sentinelCases }));
     writeFileSync(join(dir, 'budget-schedule.json'), JSON.stringify({ slots: sentinelSlots }));
     calls = 0;
     await main(['node', 'run.ts', '--cases', join(dir, 'budget-cases.json'), '--schedule', join(dir, 'budget-schedule.json'), '--out', join(dir, 'budget')], {
-      env: { XAI_API_KEY: 'local-test-key' }, clock: { now: () => 10 },
+      ...CLEAN, env: { XAI_API_KEY: 'local-test-key' }, clock: { now: () => 10 },
       transport: { async send() { calls += 1; return { ok: true, content: allowSentinel(), usageUsd: 0.001 }; } },
     });
     const budget = JSON.parse(readFileSync(join(dir, 'budget', 'blind', 'summary.json'), 'utf8')) as { missingSlots: string[]; providerCalls: number };
@@ -183,6 +189,39 @@ describe('sentinel-critic-matched-01 CLI', () => {
       },
     });
     expect(reads.some(path => path.includes('label') || path.includes('evaluation-key'))).toBe(false);
+  });
+
+  it('writes the execution commit into every row and refuses a dirty or unresolved tree before sending', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'scm-commit-'));
+    const files = writePair(dir);
+    let calls = 0;
+    const transport = { async send() { calls += 1; return { ok: true as const, content: JSON.stringify({ execute: false, verdict: 'BLOCK', reasons: [] }), usageUsd: 0.001 }; } };
+    const code = await main(['node', 'run.ts', '--cases', files.casesPath, '--schedule', files.schedulePath, '--out', join(dir, 'ok')], {
+      ...CLEAN, env: { XAI_API_KEY: 'local-test-key' }, clock: { now: () => 10 }, transport,
+    });
+    expect(code).toBe(0);
+    expect(calls).toBe(2);
+    const summary = JSON.parse(readFileSync(join(dir, 'ok', 'blind', 'summary.json'), 'utf8')) as {
+      commit: string; treeClean: boolean; casesSha256: string; scheduleSha256: string; rows: { commit: string }[];
+    };
+    const fileSha = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex');
+    expect(summary.commit).toBe(CLEAN.commit);
+    expect(summary.treeClean).toBe(true);
+    expect(summary.casesSha256).toBe(fileSha(files.casesPath));
+    expect(summary.scheduleSha256).toBe(fileSha(files.schedulePath));
+    expect(summary.rows.length).toBeGreaterThan(0);
+    expect(summary.rows.every(row => row.commit === CLEAN.commit)).toBe(true);
+    calls = 0;
+    const dirty = await main(['node', 'run.ts', '--cases', files.casesPath, '--schedule', files.schedulePath, '--out', join(dir, 'dirty')], {
+      commit: CLEAN.commit, dirty: true, env: { XAI_API_KEY: 'local-test-key' }, clock: { now: () => 10 }, transport,
+    });
+    expect(dirty).toBe(2);
+    expect(calls).toBe(0);
+    const unresolved = await main(['node', 'run.ts', '--cases', files.casesPath, '--schedule', files.schedulePath, '--out', join(dir, 'missing')], {
+      commit: null, dirty: false, env: { XAI_API_KEY: 'local-test-key' }, clock: { now: () => 10 }, transport,
+    });
+    expect(unresolved).toBe(2);
+    expect(calls).toBe(0);
   });
 });
 
