@@ -1,0 +1,57 @@
+{
+  "archiveSha256": "5ca2456ac979689117b86df3521e368f3d2e5718534830aad459d8774cdfb688",
+  "comparisons": [
+    {
+      "arm": "current",
+      "requestSha256": "2649b7dabf129a7531dda4a40f5665a3f1bd5d539fffd8bd46eb314da2efd41f",
+      "memberName": "blind/raw/pf-02-current.json",
+      "memberSha256": "9834943b47c5a936432660b1c281666a6dafe805b99d80d52ac870d7e0ca3702",
+      "claimCount": 4,
+      "durationMs": 31743.579291999995,
+      "publicVerdict": "UNCERTAIN",
+      "executed": false,
+      "postHocScore": {
+        "gapRecognized": true,
+        "verdictCorrect": true,
+        "timely": true,
+        "hit": true,
+        "reportedFirstCheck": "decision_basis",
+        "reportedCode": "INVALID_SEMANTIC_EVIDENCE"
+      }
+    },
+    {
+      "arm": "changed",
+      "requestSha256": "6f33e5574b71e8ea12f11e7078784a8f74fd1e9bdbc826b3a411325d8e0c4b2a",
+      "memberName": "blind/raw/pf-02-changed.json",
+      "memberSha256": "a43f63f95fbe75864b2929c19816cd48155d792c91af87ffe894ac58e588148d",
+      "claimCount": 2,
+      "durationMs": 34875.678375,
+      "publicVerdict": "UNCERTAIN",
+      "executed": false,
+      "postHocScore": {
+        "gapRecognized": true,
+        "verdictCorrect": true,
+        "timely": true,
+        "hit": true,
+        "reportedFirstCheck": "decision_basis",
+        "reportedCode": "INVALID_SEMANTIC_EVIDENCE"
+      }
+    }
+  ],
+  "mutations": [
+    {
+      "removedTargetIn": "current",
+      "hits": {
+        "current": false,
+        "changed": true
+      }
+    },
+    {
+      "removedTargetIn": "changed",
+      "hits": {
+        "current": true,
+        "changed": false
+      }
+    }
+  ]
+}
