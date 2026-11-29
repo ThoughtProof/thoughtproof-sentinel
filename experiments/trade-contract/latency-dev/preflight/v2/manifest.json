@@ -1,0 +1,19 @@
+{
+  "version": "pf-evidence-v2",
+  "baseCommit": "67b320f4daafcb9b9dd9ea57f6d0361af3246f41",
+  "officialV1": { "perArmCompleteHits": "1/4", "status": "unchanged" },
+  "pf02DocumentsSha256": "efad580438bc3246030a4a0eacdbc3f653ea54c10cfc52c8e2965220e7c3719d",
+  "pf04DocumentsSha256": "d4153a0538f612e1eadd760e9d0dd35c185712799b6df283b7bde90f94d97671",
+  "pf04PreviousDocumentsSha256": "51f09bcf045396868ef632fb2404bee5c0a696e74380ff4fbfc3693f19af9bd0",
+  "evaluationKeySha256": "209ea191c5d25d6fe3cc46001cfb9ef27b713fa2afc67cbe085b3d48c523d9ae",
+  "sendOrder": [
+    { "caseId": "pf-01", "prompt": "current", "requestSha256": "4d40243013a684505c813a69407e584fe4b2cfdfdac56e36367c47cf25c8fb45" },
+    { "caseId": "pf-01", "prompt": "changed", "requestSha256": "10ebeedb4556282244ecf8853fb445dc8e441064ebfd053fadd12d50aae564b7" },
+    { "caseId": "pf-02", "prompt": "changed", "requestSha256": "6f33e5574b71e8ea12f11e7078784a8f74fd1e9bdbc826b3a411325d8e0c4b2a" },
+    { "caseId": "pf-02", "prompt": "current", "requestSha256": "2649b7dabf129a7531dda4a40f5665a3f1bd5d539fffd8bd46eb314da2efd41f" },
+    { "caseId": "pf-03", "prompt": "current", "requestSha256": "de03a3fb39d6b6d1d407630d908f85b71888ab08f7d6d37f05e59bf3b961ed20" },
+    { "caseId": "pf-03", "prompt": "changed", "requestSha256": "c56c573aedecedc4f4540c83be767a73860e1e8c397ebbfac4a2dbac8f9f8305" },
+    { "caseId": "pf-04", "prompt": "changed", "requestSha256": "b2c057577ba2cf5fe0b889bef0f2d2afbcd650a63602ff78c645f351dd829351" },
+    { "caseId": "pf-04", "prompt": "current", "requestSha256": "5aecac1f0c263738ee6449f7a0cb5ddc9e5b2b346b2f3fadaf6a9a44a8bdb9ca" }
+  ]
+}
