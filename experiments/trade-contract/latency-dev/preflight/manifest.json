@@ -7,5 +7,15 @@
     { "caseId": "pf-02", "sha256": "efad580438bc3246030a4a0eacdbc3f653ea54c10cfc52c8e2965220e7c3719d" },
     { "caseId": "pf-03", "sha256": "5eabb6ec746c5a49627e70cd9de22991b4f0da5cfba2de6c59d5e9a75fd1ad48" },
     { "caseId": "pf-04", "sha256": "51f09bcf045396868ef632fb2404bee5c0a696e74380ff4fbfc3693f19af9bd0" }
+  ],
+  "sendOrder": [
+    { "caseId": "pf-01", "prompt": "current", "requestSha256": "4d40243013a684505c813a69407e584fe4b2cfdfdac56e36367c47cf25c8fb45", "reservationUsd": 0.033336 },
+    { "caseId": "pf-01", "prompt": "changed", "requestSha256": "10ebeedb4556282244ecf8853fb445dc8e441064ebfd053fadd12d50aae564b7", "reservationUsd": 0.033684 },
+    { "caseId": "pf-02", "prompt": "changed", "requestSha256": "6f33e5574b71e8ea12f11e7078784a8f74fd1e9bdbc826b3a411325d8e0c4b2a", "reservationUsd": 0.03367 },
+    { "caseId": "pf-02", "prompt": "current", "requestSha256": "2649b7dabf129a7531dda4a40f5665a3f1bd5d539fffd8bd46eb314da2efd41f", "reservationUsd": 0.033322 },
+    { "caseId": "pf-03", "prompt": "current", "requestSha256": "de03a3fb39d6b6d1d407630d908f85b71888ab08f7d6d37f05e59bf3b961ed20", "reservationUsd": 0.033324 },
+    { "caseId": "pf-03", "prompt": "changed", "requestSha256": "c56c573aedecedc4f4540c83be767a73860e1e8c397ebbfac4a2dbac8f9f8305", "reservationUsd": 0.033672 },
+    { "caseId": "pf-04", "prompt": "changed", "requestSha256": "46caada062eb3cf31c048fa3bda7302e0afd8e8eb9954836bbe6265fec72ac45", "reservationUsd": 0.033666 },
+    { "caseId": "pf-04", "prompt": "current", "requestSha256": "92585b96b4d1d9fdb2e2bb491dee7f35d8fd314a861971d01a0a8fbd48c1d4e2", "reservationUsd": 0.033318 }
   ]
 }
