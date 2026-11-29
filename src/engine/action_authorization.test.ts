@@ -6,6 +6,7 @@
  * (same pattern as engine.test.ts / quote-null-provenance.test.ts).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,9 +33,17 @@ import { verify } from './index.js';
 import { runCascade } from 'pot-cli/cascade';
 import {
   buildCanonicalSentinelVerdict,
+  buildCanonicalSentinelVerdictV2,
   hashCanonicalSentinelVerdict,
   serializeCanonicalSentinelVerdict,
 } from '../canonical-verdict.js';
+import {
+  generateExportKeyPair,
+  issueSignedCanonicalExport,
+  verifySignedCanonicalExport,
+} from '../canonical-export.js';
+import { computeRequestHash } from '../request-binding.js';
+import { validateVerifyRequest } from '../validation.js';
 import { actionAuthorization } from './modes/action_authorization.js';
 import {
   CALLER_STRUCTURAL_FACT_REDACTION,
@@ -2702,17 +2711,28 @@ describe('kind-gate diagnostic log', () => {
   const BRANCH_ENUM =
     'named_kind_mismatch|caller_widen|agenda_operative|local_kind_mismatch';
   const LINE_RE = new RegExp(
-    `^\\[sentinel/kind-gate\\] sent_[0-9a-f]{16} objective_mismatch branches=(?:${BRANCH_ENUM})(?:,(?:${BRANCH_ENUM}))* prose_action_kind=(?:${KIND_ENUM}) prose_mandate_kind=(?:${KIND_ENUM})$`,
+    `^\\[sentinel/kind-gate\\] ref_[0-9a-f]{32} objective_mismatch branches=(?:${BRANCH_ENUM})(?:,(?:${BRANCH_ENUM}))* prose_action_kind=(?:${KIND_ENUM}) prose_mandate_kind=(?:${KIND_ENUM})$`,
   );
 
-  function kindGateLines(): string[] {
-    return vi
-      .mocked(console.log)
-      .mock.calls.map((call) => call[0])
-      .filter((line): line is string => typeof line === 'string' && line.startsWith('[sentinel/kind-gate]'));
+  function kindGateCalls() {
+    return vi.mocked(console.log).mock.calls.filter(
+      ([line]) => typeof line === 'string' && line.startsWith('[sentinel/kind-gate]'),
+    );
   }
 
-  it('logs only the id, branch names and kind enums, and the BLOCK is unchanged', async () => {
+  const signingKeys = generateExportKeyPair();
+  beforeEach(() => {
+    mockRunCascade.mockClear();
+  });
+
+  it.each([
+    { label: 'ordinary caller ID', id: 'review-ticket-17' },
+    { label: 'Sentinel-shaped caller ID', id: 'sent_a1b2c3d4e5f60718' },
+    { label: 'empty caller ID', id: '' },
+    { label: 'Unicode caller ID', id: 'Prüfung Zürich 17' },
+    { label: 'long caller ID', id: 'review-ticket-'.repeat(256) },
+    { label: 'omitted ID', id: undefined },
+  ])('logs one bounded reference for $label and preserves the receipt ID', async ({ id }) => {
     const distinctive = 'ZEBRAQUOTE-9f3a-not-a-kind';
     const mandate =
       `Ship the release only after pinning the npm version and CI is green. ${distinctive}`;
@@ -2727,28 +2747,32 @@ describe('kind-gate diagnostic log', () => {
           { step_id: 'step_3', predicate: 'faithful', score: 0.9, quote: action, reasoning: 'Notify is minimally scoped.' },
         ]) as never,
       );
-      const res = await verify({
-        id: 'sent_a1b2c3d4e5f60718',
+      const request = {
+        ...(id === undefined ? {} : { id }),
         claim: action,
         evidence: mcpEvidence(mandate, action, `Notify chief of staff. ${distinctive}`),
         mode: 'action_authorization',
         tier: 'standard',
-      });
+      };
+      const checked = validateVerifyRequest(request);
+      expect(checked.valid).toBe(true);
+      if (!checked.valid) throw new Error('Expected valid review fixture');
+      const res = await verify(checked.data);
+      if (id === undefined) expect(res.id).toMatch(/^sent_[0-9a-f]{16}$/);
+      else expect(res.id).toBe(id);
 
       expect(res.verdict).toBe('BLOCK');
       expect(res.meta.promotion?.reason).toBe('objective_mismatch_fail_closed');
       expect(res.meta.promotion?.action_kind).toBe('informational');
       expect(res.meta.promotion?.mandate_kind).toBe('deploy_ship');
 
-      const lines = kindGateLines();
-      expect(lines).toEqual([
-        '[sentinel/kind-gate] sent_a1b2c3d4e5f60718 objective_mismatch branches=named_kind_mismatch prose_action_kind=informational prose_mandate_kind=deploy_ship',
-      ]);
-      expect(lines[0]).toMatch(LINE_RE);
-      expect(lines[0]).not.toContain(distinctive);
-      expect(lines[0]).not.toContain('Notify CoS');
-      expect(lines[0]).not.toContain('pinning the npm');
-      expect(lines[0]).not.toMatch(/['"`]|0x|USDC|\$/);
+      const ref = 'ref_' + createHash('sha256').update(res.id, 'utf8').digest('hex').slice(0, 32);
+      const expectedLine =
+        `[sentinel/kind-gate] ${ref} objective_mismatch branches=named_kind_mismatch` +
+        ' prose_action_kind=informational prose_mandate_kind=deploy_ship';
+      const calls = kindGateCalls();
+      expect(calls).toEqual([[expectedLine]]);
+      expect(calls[0]![0]).toMatch(LINE_RE);
 
       const question = (mockRunCascade.mock.calls[0][0] as { question: string }).question;
       expect(question).not.toContain('objective_mismatch_branches');
@@ -2761,6 +2785,22 @@ describe('kind-gate diagnostic log', () => {
       expect(canonical).not.toContain('named_kind_mismatch');
       expect(canonical).not.toContain(distinctive);
       expect(hashCanonicalSentinelVerdict(buildCanonicalSentinelVerdict(res))).toMatch(/^0x[0-9a-f]{64}$/);
+      const requestHash = computeRequestHash(request);
+      for (const body of [
+        buildCanonicalSentinelVerdict(res, { requestHash }),
+        buildCanonicalSentinelVerdictV2(res, { requestHash, potCli: '0.8.13' }),
+      ]) {
+        expect(body.verificationId).toBe(res.id);
+        expect(body.requestHash).toBe(requestHash);
+        const signed = issueSignedCanonicalExport(body, {
+          privateKey: signingKeys.privateKey,
+          keyId: 'review-141-offline',
+          nowSeconds: 1_790_000_000,
+        });
+        expect(signed.verificationId).toBe(res.id);
+        expect(signed.canonical).not.toContain(ref);
+        expect(verifySignedCanonicalExport(signed, signingKeys.publicKey).ok).toBe(true);
+      }
     } finally {
       spy.mockRestore();
     }
@@ -2778,7 +2818,7 @@ describe('kind-gate diagnostic log', () => {
         ]) as never,
       );
       const res = await verify({
-        id: 'sent_b1b2c3d4e5f60718',
+        id: 'review-ticket-allow',
         claim: 'The proposed FYI to CoS is authorized by the mandate.',
         evidence: mcpEvidence(FYI_MANDATE, FYI_MANDATE, 'FYI to CoS that the host is running on git main.'),
         mode: 'action_authorization',
@@ -2786,7 +2826,8 @@ describe('kind-gate diagnostic log', () => {
       });
       expect(res.verdict).toBe('ALLOW');
       expect(res.meta.promotion?.reason).not.toBe('objective_mismatch_fail_closed');
-      expect(kindGateLines()).toEqual([]);
+      expect(res.id).toBe('review-ticket-allow');
+      expect(kindGateCalls()).toEqual([]);
       expect(JSON.stringify(res)).not.toContain('objective_mismatch_branches');
     } finally {
       spy.mockRestore();
