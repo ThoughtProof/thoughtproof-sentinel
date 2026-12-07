@@ -20,6 +20,7 @@ import {
   type EvalMode,
 } from 'pot-cli/plv';
 import { MALFORMED_NANO_STEP_MARKER } from '../../vendor/pot-cli-0.8.13/nano-step-contract.js';
+import { readEvaluatorStepDiag } from '../../vendor/pot-cli-0.8.13/sentinel-step-diag.js';
 
 import { runCascade, type CascadeConfig } from 'pot-cli/cascade';
 import type { SentinelTier } from '../types.js';
@@ -68,6 +69,20 @@ export interface CascadeOutput {
    * and failed leaves the primary's steps, so this stays serv-nano.
    */
   stepModel?: string;
+  /**
+   * Diagnostics only (step diagnostics log). Per-model step records captured
+   * inside the patched evaluator before/after the quote check. Never read by
+   * verdict, score or promotion logic.
+   */
+  stepDiagnostics?: CascadeStepDiagnostics[];
+}
+
+export interface CascadeStepDiagnostics {
+  role: 'solo' | 'primary' | 'secondary';
+  /** Model alias Sentinel passed to evaluateItem for this stage. */
+  model: string;
+  /** Evaluator step diagnostics for this model's ItemResult, if captured. */
+  diag: unknown;
 }
 
 /**
@@ -142,6 +157,7 @@ export async function runSentinelCascade(input: CascadeInput): Promise<CascadeOu
         budget_ok: true,
         malformedStepFallback: false,
         stepModel: stages[0],
+        stepDiagnostics: [{ role: 'solo', model: stages[0], diag: readEvaluatorStepDiag(result) }],
       };
     }
 
@@ -189,6 +205,12 @@ export async function runSentinelCascade(input: CascadeInput): Promise<CascadeOu
       cascadeErrors,
       malformedStepFallback: cascadeErrors.some((e) => e.includes(MALFORMED_NANO_STEP_MARKER)),
       stepModel,
+      stepDiagnostics: [
+        { role: 'primary', model: stages[0], diag: cr.primary ? readEvaluatorStepDiag(cr.primary) : undefined },
+        ...(cr.secondary
+          ? [{ role: 'secondary' as const, model: stages[1] ?? 'unknown', diag: readEvaluatorStepDiag(cr.secondary) }]
+          : []),
+      ],
     };
   } catch (err) {
     if (err instanceof EngineBudgetExhaustedError) {

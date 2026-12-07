@@ -59,6 +59,7 @@ import {
 import { createHash, randomUUID } from 'crypto';
 import { finiteScore, receiptConfidence } from '../confidence.js';
 import { recordTradeExecutionCascadeError, recordTradeExecutionStepQuality } from './trade-execution-quality.js';
+import { logStepDiagnostics } from './step-diagnostics-log.js';
 
 /**
  * Run a single Sentinel verification.
@@ -635,6 +636,21 @@ export async function verify(req: SentinelVerifyRequest): Promise<SentinelVerify
   }
 
   const durationMs = Date.now() - startMs;
+
+  // Step diagnostics (diagnostics only, refs BUI-17): one JSON log line with
+  // per-model, per-step score/predicate before and after the quote check.
+  // Reads copies of coded values only; the response below is unchanged.
+  logStepDiagnostics({
+    verificationId: id,
+    mode: req.mode,
+    tier,
+    cascadeReason: cascadeOutput.cascadeReason ?? null,
+    internalVerdict: String(internalVerdict),
+    publicVerdict: verdict,
+    promotionReason: promotionMeta?.reason ?? null,
+    stepModel: cascadeOutput.stepModel ?? null,
+    models: cascadeOutput.stepDiagnostics,
+  });
   // Flag off never sets timelineFloorApplied, so this branch is the previous text.
   // When the floor downgrades ALLOW, the cascade's ALLOW wording must not ship.
   const publicReasoning = timelineFloorApplied

@@ -186,3 +186,36 @@ sha512 (hex):
 
 sha512 (hex):
 `ca96d9c03ec6f584cd3a4936ff7dcba7d0e372ef4efa5161f63f1bbefd8ab3434f3c4bba9de0e6602d2664a42af2c6bba36c43f7aa9073f7987653132e45bd95`
+
+## Sentinel step diagnostics (branch diag/step-diagnostics-logging, rebased on main 67c9b333 = #143, refs BUI-17)
+
+Diagnostics only. `scripts/apply-pot-cli-patches.mjs` copies
+`vendor/pot-cli-0.8.13/sentinel-step-diag.js` to
+`node_modules/pot-cli/dist/plan/` and inserts read-only capture points in
+`evaluateItem` (`graded-support-evaluator.js`):
+
+- per step, the model score and the score-band predicate before the quote
+  check (provenance + score floors), a coded quote-check result
+  (`valid` | `invalid_span` | `missing` | `recovered` | `too_short` |
+  `not_applicable`) and the score and predicate after it;
+- per model, that model's own verdict after its quote check.
+
+The records are stored in a WeakMap keyed by object identity of the returned
+ItemResult (globalThis + Symbol.for, shared by both copies of the module).
+No quote, reasoning, prompt or evidence text is stored. The inserted code does
+not assign to any evaluator variable that feeds scoring or verdicts.
+
+Composition with the Tier-1 patch (#143): the Tier-1 provenance skip is
+structural (`if (isTier1VerifiedStep(ev))\n            return ev;`). The
+diagnostics record for a Tier-1 reject is inserted before the comment that
+precedes that skip, so the Tier-1 skip block stays byte-identical and the
+postinstall self-check ("Tier-1 provenance exemption is not structural") and
+the runtime integrity signatures still match.
+
+Hash guard: the evaluator must be the pinned pre-patch build
+(`6dced9e958dae53f7c294e9bfe194bb45436594f2446be8e4613bd2e0c2715e1`, main
+67c9b333 with the Tier-1 patch) before the diagnostics patch, and the pinned
+post-patch build
+(`31e7864228cc46c0d8222ef71857bd86d92abb5aca99ce0da7e97cff410d1026`) after it;
+otherwise postinstall exits 1. The preview HEAD probe reports the sha256 of
+the resolved evaluator, so on this branch it reports `31e78642…`.
