@@ -24,6 +24,7 @@ import { MALFORMED_NANO_STEP_MARKER } from '../../vendor/pot-cli-0.8.13/nano-ste
 import { runCascade, type CascadeConfig } from 'pot-cli/cascade';
 import type { SentinelTier } from '../types.js';
 import { TIER_CONFIGS } from '../tiers.js';
+import { assertPotCliIntegrity } from './pot-cli-integrity.js';
 import {
   EngineBudgetExhaustedError,
   raceAgainstBudget,
@@ -76,6 +77,9 @@ export interface CascadeOutput {
  * - standard: Nano→Pro cascade (runCascade with early-exit)
  */
 export async function runSentinelCascade(input: CascadeInput): Promise<CascadeOutput> {
+  // Fail closed before any model call when the loaded pot-cli build lacks the
+  // vendored patches (e.g. postinstall skipped). See pot-cli-integrity.ts.
+  assertPotCliIntegrity();
   const tierConfig = TIER_CONFIGS[input.tier];
   const stages = tierConfig.cascade;
   const startedAt = input.budgetStartedAt ?? Date.now();
