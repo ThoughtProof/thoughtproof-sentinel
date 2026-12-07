@@ -174,6 +174,37 @@ describe('step diagnostics log: the quote-vs-score ambiguity', () => {
     });
   }
 
+  for (const id of Object.keys(Q)) {
+    it(`${id}: Gegenprobe — swift with the SAME invalid quote, raw 1 vs raw 0.25: both end at 0.25, only raw 1 is lowered; provenance_downgrade true in both`, async () => {
+      // Variant 1: swift emits the invalid quote with raw score 1.
+      const v1 = await run(id, (_, q) => ok(q), () => para());
+      logLines = [];
+      // Variant 2: swift emits the SAME invalid quote with raw score 0.25.
+      const v2 = await run(id, (_, q) => ok(q), () => ({ ...para(), score: 0.25, predicate: 'weakly_faithful' }));
+      const s1 = modelSteps(v1.diag[0], 'serv-swift').steps;
+      const s2 = modelSteps(v2.diag[0], 'serv-swift').steps;
+
+      // Both receipts: UNCERTAIN steps_not_all_pass, confidence 0.25 (historical ok-03 shape on 07.12.).
+      for (const x of [v1, v2]) {
+        expect(x.r.verdict).toBe('UNCERTAIN');
+        expect(x.r.meta.promotion.reason).toBe('steps_not_all_pass');
+        expect(x.r.confidence).toBe(0.25);
+      }
+      // Both end at post 0.25 without a proven quote span (invalid_span) on every swift step.
+      expect(s1.map((s: any) => [s.post_score, s.quote_check])).toEqual(Array(4).fill([0.25, 'invalid_span']));
+      expect(s2.map((s: any) => [s.post_score, s.quote_check])).toEqual(Array(4).fill([0.25, 'invalid_span']));
+      // Only variant 1 (raw 1) is lowered; variant 2 (raw 0.25) is unchanged.
+      expect(s1.map((s: any) => [s.pre_score, s.score_change])).toEqual(Array(4).fill([1, 'lowered']));
+      expect(s2.map((s: any) => [s.pre_score, s.score_change])).toEqual(Array(4).fill([0.25, 'unchanged']));
+      // The quote failure is recorded in BOTH variants, so provenance_downgrade is not a proxy for score_change.
+      expect(s1.map((s: any) => s.provenance_downgrade)).toEqual(Array(4).fill(true));
+      expect(s2.map((s: any) => s.provenance_downgrade)).toEqual(Array(4).fill(true));
+      // Same cascade outcome in both.
+      expect(v1.diag[0].cascade_reason).toBe('disagreement_hold');
+      expect(v2.diag[0].cascade_reason).toBe('disagreement_hold');
+    });
+  }
+
   it('drain-03-shaped swift 0/1/0/0 is visible per step (mean 0.25 is not the signature)', async () => {
     const id = 'ok-03-exact-limit-order';
     const d = await run(id, (_, q) => ok(q), (i, q) => (i === 1 ? ok(q) : graded(q, 0, 'unfaithful')));
