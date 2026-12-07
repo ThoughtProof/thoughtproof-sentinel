@@ -75,7 +75,7 @@ import { _setPotCliIntegrityPathForTests, potCliIntegrity, resolvePotCliEvaluato
 
 const HEADER = 'X-Sentinel-Evaluator-Sha256';
 /** sha256 of the patched evaluator after a fresh `npm ci` + postinstall (pot-cli 0.8.13). */
-const FRESH_INSTALL_SHA256 = '6dced9e958dae53f7c294e9bfe194bb45436594f2446be8e4613bd2e0c2715e1';
+const FRESH_INSTALL_SHA256 = '31e7864228cc46c0d8222ef71857bd86d92abb5aca99ce0da7e97cff410d1026'; // main 67c9b333 + step diagnostics postinstall patch (was 6dced9e9… before it)
 const results: Array<Record<string, unknown>> = [];
 
 function spies() {
