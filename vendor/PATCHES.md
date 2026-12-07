@@ -74,6 +74,35 @@ tarball is not needed and does not apply as a forward patch.
 lockfile integrity, installed version, source markers, and behavior.
 Update that pin and this document together when upgrading.
 
+### Structural Tier-1 provenance exemption (tier1-citation-fix)
+
+Upstream 0.8.13 `evaluateItem` skipped provenance (PROV_FAIL_01/02 and the
+downgrade) for every step whose `reasoning` starts with `[TIER1`. Reasoning
+is model output, so a model step could keep `faithful`/`supported` at 0.95
+with no quote. The postinstall patch now:
+
+- registers the exemption in a module-private `WeakMap` inside
+  `tier1ToStepEval`, only for a `tier1_unsupported` fast reject and only for
+  the step it screened;
+- skips provenance only when `isTier1VerifiedStep(ev)` holds (same object,
+  same `step_id`, still `unsupported`/0/no quote). Reasoning text is never read;
+- keeps a Tier-1 reject when the model also returns an eval for that step id;
+- exports `TIER1_PROVENANCE_EXEMPTION = 'tier1-verified-only.v1'` and
+  `isTier1VerifiedStep` (plus `.d.ts` declarations);
+- exits 1 if any anchor is not found exactly once, or if a `startsWith('[TIER`
+  skip survives.
+
+The JS is the compiled output of the same pot-cli source change (local
+commit 85887be on `v0.8.13`, a8c569a; not upstream yet).
+
+Runtime guard: `src/engine/pot-cli-integrity.ts` resolves the module behind
+`pot-cli/plv`, hashes it and checks the signatures of both vendored
+patches (nano contract, structural Tier-1 exemption) and the absence of a
+text-keyed Tier-1 skip. If the check fails
+(e.g. `npm ci --ignore-scripts`), verify answers 503
+`EVALUATOR_INTEGRITY_UNAVAILABLE` before billing and before any model call,
+and `runSentinelCascade` throws.
+
 ## npm 0.8.12 (2026-10-10, superseded)
 
 Sentinel pinned the published `pot-cli@0.8.12` exactly. It keeps the tp.2

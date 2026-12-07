@@ -389,7 +389,7 @@ const spec = {
           '401': { description: 'Missing or invalid X-Sentinel-Key' },
           '503': {
             description:
-              'Verifier model config missing (e.g. SERV_API_KEY unset), or mandate verification unavailable while SENTINEL_MANDATE_PROOF_ENFORCE is true. Gate-down — not a verdict and not model uncertainty. Mandate 503 bodies use error "Mandate verification unavailable" and a code such as ACCOUNT_UNAVAILABLE, POLICY_UNAVAILABLE, MANIFEST_UNAVAILABLE, REPLAY_STORE_UNAVAILABLE, or MANDATE_VERIFICATION_UNAVAILABLE. A provably invalid proof is HTTP 200 with verdict BLOCK, not this status. Distinct from 500 INTERNAL_ERROR. A signature does not turn a 503 into ALLOW.',
+              'Verifier model config missing (e.g. SERV_API_KEY unset), the loaded evaluator build failed its integrity check (EVALUATOR_INTEGRITY_UNAVAILABLE, e.g. vendored pot-cli patches not applied), or mandate verification unavailable while SENTINEL_MANDATE_PROOF_ENFORCE is true. Gate-down — not a verdict and not model uncertainty. Mandate 503 bodies use error "Mandate verification unavailable" and a code such as ACCOUNT_UNAVAILABLE, POLICY_UNAVAILABLE, MANIFEST_UNAVAILABLE, REPLAY_STORE_UNAVAILABLE, or MANDATE_VERIFICATION_UNAVAILABLE. A provably invalid proof is HTTP 200 with verdict BLOCK, not this status. Distinct from 500 INTERNAL_ERROR. A signature does not turn a 503 into ALLOW.',
             content: {
               'application/json': {
                 schema: {
@@ -401,6 +401,7 @@ const spec = {
                       type: 'string',
                       enum: [
                         'MODEL_CONFIG_MISSING',
+                        'EVALUATOR_INTEGRITY_UNAVAILABLE',
                         'ACCOUNT_UNAVAILABLE',
                         'MANIFEST_UNAVAILABLE',
                         'MANIFEST_MALFORMED',
@@ -411,7 +412,7 @@ const spec = {
                         'MANDATE_VERIFICATION_UNAVAILABLE',
                       ],
                       description:
-                        'MODEL_CONFIG_MISSING is gate-down for the verifier model. The other codes are mandate verification unavailable (no verdict).',
+                        'MODEL_CONFIG_MISSING is gate-down for the verifier model. EVALUATOR_INTEGRITY_UNAVAILABLE is gate-down because the loaded evaluator build lacks required patches (checked before billing and before any model call). The other codes are mandate verification unavailable (no verdict).',
                     },
                     request_id: { type: 'string' },
                   },

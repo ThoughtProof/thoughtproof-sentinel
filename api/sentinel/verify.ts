@@ -1,6 +1,11 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { validateVerifyRequest } from '../../src/validation.js';
 import { verify } from '../../src/engine/index.js';
+import {
+  isPotCliIntegrityError,
+  potCliIntegrity,
+  potCliIntegrityUnavailablePayload,
+} from '../../src/engine/pot-cli-integrity.js';
 import { buildAttestationData, issueAttestation } from '../../src/eas/attest.js';
 import { buildBillingEvent, recordBillingEvent } from '../../src/billing.js';
 import {
@@ -109,6 +114,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // 503 MODEL_CONFIG_MISSING = gate-down, not cascade UNCERTAIN / 500 INTERNAL_ERROR.
     if (!isModelConfigReady()) {
       return res.status(503).json(modelConfigUnavailablePayload(requestId));
+    }
+
+    // --- Evaluator integrity (loaded pot-cli build carries the vendored patches). ---
+    // Same gate-down class: 503 before x402 and before any model call. Without
+    // the patch a model step could skip the citation check (tier1-citation-fix).
+    if (!potCliIntegrity().ok) {
+      return res.status(503).json(potCliIntegrityUnavailablePayload(requestId));
     }
 
     // --- Rate Limiting BEFORE x402 (ADR-0021). ---
@@ -362,6 +374,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     console.error(`[sentinel/verify:${requestId}] error:`, error);
     if (isModelConfigError(error)) {
       return res.status(503).json(modelConfigUnavailablePayload(requestId));
+    }
+    if (isPotCliIntegrityError(error)) {
+      return res.status(503).json(potCliIntegrityUnavailablePayload(requestId));
     }
     const message = error instanceof Error ? error.message : 'Internal server error';
     // Never expose internal error details to clients
