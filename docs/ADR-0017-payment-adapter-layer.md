@@ -1,6 +1,8 @@
 # ADR-0017: Payment Adapter Layer
 
 **Status:** Proposed
+
+> **Superseded note (2026-12-08):** The pricing in this ADR ($0.003 checkpoint / $0.005 standard) is historical. Current pricing is checkpoint $0.005 / standard $0.008, as in `src/tiers.ts` and the README tier table.
 **Date:** 2026-05-13
 **Decision Makers:** Raul Jäger (Founder)
 **Related:** ADR-0013 (Payment Architecture), ADR-0016 (Sentinel API Spec)
