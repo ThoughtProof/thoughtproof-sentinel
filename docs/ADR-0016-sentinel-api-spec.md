@@ -1,6 +1,8 @@
 # ADR-0016: Sentinel API Specification
 
 **Status:** Accepted
+
+> **Superseded note (2026-12-08):** The pricing in this ADR ($0.003 checkpoint / $0.005 standard), the "Nano→Pro" cascade and the benchmark percentages are historical. Current pricing is checkpoint $0.005 / standard $0.008 with the Nano→Swift cascade, as in `src/tiers.ts` and the README tier table. The quality metric is the nightly gate `false_ALLOW = 0`, `false_BLOCK = 0`, `errors = 0`, not benchmark accuracy.
 **Date:** 2026-05-13
 **Decision Makers:** Raul Jäger (Founder)
 **Related:** ADR-0012 (Sentinel Architecture), ADR-0013 (Payment Architecture), ADR-0015 (Tier Consolidation). Rebuttal/Reverify protocol upgrade (not this API surface): `docs/SPEC-REBUTTAL-REVERIFY-v0.md` — concept lock 2026-09-16, no impl.
