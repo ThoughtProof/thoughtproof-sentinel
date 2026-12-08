@@ -17,10 +17,12 @@ Agentic verification API — lightweight verification for autonomous agent workf
 
 ## Tiers
 
-| Tier | Price | Cascade | Accuracy | FA |
-|------|-------|---------|----------|-----|
-| checkpoint | $0.003 | Nano solo | 83.3% | 0 |
-| standard | $0.005 | Nano→Pro | 81.3% | 0 |
+| Tier | Price | Cascade |
+|------|-------|---------|
+| checkpoint | $0.005 | Nano solo |
+| standard | $0.008 | Nano→Swift |
+
+**Quality gate (nightly suite, 27 scenarios): `false_ALLOW = 0`, `false_BLOCK = 0`, `errors = 0`.** The gate is fail-closed: UNCERTAIN, errors and 5xx block. Percentage values from older benchmarks (83.3% / 81.3%) are not a product metric and are no longer shown as "Accuracy".
 
 ## Modes
 
