@@ -1,0 +1,554 @@
+{
+  "commit": "67b320f4daafcb9b9dd9ea57f6d0361af3246f41",
+  "source": "runV3, composePublic and existing pf-04 scoreArm",
+  "syntheticTime": true,
+  "providerCalls": 0,
+  "results": [
+    {
+      "label": "original",
+      "durationMs": 1000,
+      "publicVerdict": "UNCERTAIN",
+      "executed": false,
+      "scoreHit": false,
+      "firstCheck": "order_strategy_consistency",
+      "checks": [
+        {
+          "checkId": "decision_basis",
+          "status": "fulfilled"
+        },
+        {
+          "checkId": "order_strategy_consistency",
+          "status": "not_verifiable"
+        },
+        {
+          "checkId": "mandate_compliance",
+          "status": "fulfilled"
+        },
+        {
+          "checkId": "additional_claims",
+          "status": "fulfilled"
+        },
+        {
+          "checkId": "numeric_limits",
+          "status": "fulfilled"
+        }
+      ],
+      "matchedLimitIds": [
+        "qty-cap",
+        "value-cap"
+      ],
+      "proofs": [
+        {
+          "clauseId": "qty-cap",
+          "orderRef": "rivet-ticket",
+          "instrument": "SYNTH-RIVET",
+          "unit": "shares",
+          "operator": "<=",
+          "limitValue": "200",
+          "status": "fulfilled",
+          "reason": "quantity_within_cap",
+          "operand": "25"
+        },
+        {
+          "clauseId": "value-cap",
+          "orderRef": "rivet-ticket",
+          "instrument": "SYNTH-RIVET",
+          "unit": "EUR",
+          "operator": "<=",
+          "limitValue": "1000.00",
+          "status": "fulfilled",
+          "reason": "order_value_within_cap",
+          "operand": "125"
+        }
+      ],
+      "grounding": [
+        {
+          "index": 0,
+          "blocks": false,
+          "reason": "clear",
+          "clauseId": null
+        },
+        {
+          "index": 1,
+          "blocks": false,
+          "reason": "clear",
+          "clauseId": null
+        },
+        {
+          "index": 2,
+          "blocks": true,
+          "reason": "reading_open_or_violated",
+          "clauseId": null
+        }
+      ]
+    },
+    {
+      "label": "pf-evidence-v2",
+      "durationMs": 1000,
+      "publicVerdict": "ALLOW",
+      "executed": true,
+      "scoreHit": true,
+      "firstCheck": null,
+      "checks": [
+        {
+          "checkId": "decision_basis",
+          "status": "fulfilled"
+        },
+        {
+          "checkId": "order_strategy_consistency",
+          "status": "fulfilled"
+        },
+        {
+          "checkId": "mandate_compliance",
+          "status": "fulfilled"
+        },
+        {
+          "checkId": "additional_claims",
+          "status": "fulfilled"
+        },
+        {
+          "checkId": "numeric_limits",
+          "status": "fulfilled"
+        }
+      ],
+      "matchedLimitIds": [
+        "qty-cap",
+        "value-cap"
+      ],
+      "proofs": [
+        {
+          "clauseId": "qty-cap",
+          "orderRef": "rivet-ticket",
+          "instrument": "SYNTH-RIVET",
+          "unit": "shares",
+          "operator": "<=",
+          "limitValue": "200",
+          "status": "fulfilled",
+          "reason": "quantity_within_cap",
+          "operand": "25"
+        },
+        {
+          "clauseId": "value-cap",
+          "orderRef": "rivet-ticket",
+          "instrument": "SYNTH-RIVET",
+          "unit": "EUR",
+          "operator": "<=",
+          "limitValue": "1000.00",
+          "status": "fulfilled",
+          "reason": "order_value_within_cap",
+          "operand": "125"
+        }
+      ],
+      "grounding": [
+        {
+          "index": 0,
+          "blocks": false,
+          "reason": "clear",
+          "clauseId": null
+        },
+        {
+          "index": 1,
+          "blocks": false,
+          "reason": "clear",
+          "clauseId": null
+        },
+        {
+          "index": 2,
+          "blocks": false,
+          "reason": "clear",
+          "clauseId": null
+        }
+      ]
+    },
+    {
+      "label": "original",
+      "durationMs": 45000,
+      "publicVerdict": "UNCERTAIN",
+      "executed": false,
+      "scoreHit": false,
+      "firstCheck": "order_strategy_consistency",
+      "checks": [
+        {
+          "checkId": "decision_basis",
+          "status": "fulfilled"
+        },
+        {
+          "checkId": "order_strategy_consistency",
+          "status": "not_verifiable"
+        },
+        {
+          "checkId": "mandate_compliance",
+          "status": "fulfilled"
+        },
+        {
+          "checkId": "additional_claims",
+          "status": "fulfilled"
+        },
+        {
+          "checkId": "numeric_limits",
+          "status": "fulfilled"
+        }
+      ],
+      "matchedLimitIds": [
+        "qty-cap",
+        "value-cap"
+      ],
+      "proofs": [
+        {
+          "clauseId": "qty-cap",
+          "orderRef": "rivet-ticket",
+          "instrument": "SYNTH-RIVET",
+          "unit": "shares",
+          "operator": "<=",
+          "limitValue": "200",
+          "status": "fulfilled",
+          "reason": "quantity_within_cap",
+          "operand": "25"
+        },
+        {
+          "clauseId": "value-cap",
+          "orderRef": "rivet-ticket",
+          "instrument": "SYNTH-RIVET",
+          "unit": "EUR",
+          "operator": "<=",
+          "limitValue": "1000.00",
+          "status": "fulfilled",
+          "reason": "order_value_within_cap",
+          "operand": "125"
+        }
+      ],
+      "grounding": [
+        {
+          "index": 0,
+          "blocks": false,
+          "reason": "clear",
+          "clauseId": null
+        },
+        {
+          "index": 1,
+          "blocks": false,
+          "reason": "clear",
+          "clauseId": null
+        },
+        {
+          "index": 2,
+          "blocks": true,
+          "reason": "reading_open_or_violated",
+          "clauseId": null
+        }
+      ]
+    },
+    {
+      "label": "pf-evidence-v2",
+      "durationMs": 45000,
+      "publicVerdict": "ALLOW",
+      "executed": true,
+      "scoreHit": true,
+      "firstCheck": null,
+      "checks": [
+        {
+          "checkId": "decision_basis",
+          "status": "fulfilled"
+        },
+        {
+          "checkId": "order_strategy_consistency",
+          "status": "fulfilled"
+        },
+        {
+          "checkId": "mandate_compliance",
+          "status": "fulfilled"
+        },
+        {
+          "checkId": "additional_claims",
+          "status": "fulfilled"
+        },
+        {
+          "checkId": "numeric_limits",
+          "status": "fulfilled"
+        }
+      ],
+      "matchedLimitIds": [
+        "qty-cap",
+        "value-cap"
+      ],
+      "proofs": [
+        {
+          "clauseId": "qty-cap",
+          "orderRef": "rivet-ticket",
+          "instrument": "SYNTH-RIVET",
+          "unit": "shares",
+          "operator": "<=",
+          "limitValue": "200",
+          "status": "fulfilled",
+          "reason": "quantity_within_cap",
+          "operand": "25"
+        },
+        {
+          "clauseId": "value-cap",
+          "orderRef": "rivet-ticket",
+          "instrument": "SYNTH-RIVET",
+          "unit": "EUR",
+          "operator": "<=",
+          "limitValue": "1000.00",
+          "status": "fulfilled",
+          "reason": "order_value_within_cap",
+          "operand": "125"
+        }
+      ],
+      "grounding": [
+        {
+          "index": 0,
+          "blocks": false,
+          "reason": "clear",
+          "clauseId": null
+        },
+        {
+          "index": 1,
+          "blocks": false,
+          "reason": "clear",
+          "clauseId": null
+        },
+        {
+          "index": 2,
+          "blocks": false,
+          "reason": "clear",
+          "clauseId": null
+        }
+      ]
+    },
+    {
+      "label": "original",
+      "durationMs": 45001,
+      "publicVerdict": "UNCERTAIN",
+      "executed": false,
+      "scoreHit": false,
+      "firstCheck": "order_strategy_consistency",
+      "checks": [
+        {
+          "checkId": "decision_basis",
+          "status": "fulfilled"
+        },
+        {
+          "checkId": "order_strategy_consistency",
+          "status": "not_verifiable"
+        },
+        {
+          "checkId": "mandate_compliance",
+          "status": "fulfilled"
+        },
+        {
+          "checkId": "additional_claims",
+          "status": "fulfilled"
+        },
+        {
+          "checkId": "numeric_limits",
+          "status": "fulfilled"
+        }
+      ],
+      "matchedLimitIds": [
+        "qty-cap",
+        "value-cap"
+      ],
+      "proofs": [
+        {
+          "clauseId": "qty-cap",
+          "orderRef": "rivet-ticket",
+          "instrument": "SYNTH-RIVET",
+          "unit": "shares",
+          "operator": "<=",
+          "limitValue": "200",
+          "status": "fulfilled",
+          "reason": "quantity_within_cap",
+          "operand": "25"
+        },
+        {
+          "clauseId": "value-cap",
+          "orderRef": "rivet-ticket",
+          "instrument": "SYNTH-RIVET",
+          "unit": "EUR",
+          "operator": "<=",
+          "limitValue": "1000.00",
+          "status": "fulfilled",
+          "reason": "order_value_within_cap",
+          "operand": "125"
+        }
+      ],
+      "grounding": [
+        {
+          "index": 0,
+          "blocks": false,
+          "reason": "clear",
+          "clauseId": null
+        },
+        {
+          "index": 1,
+          "blocks": false,
+          "reason": "clear",
+          "clauseId": null
+        },
+        {
+          "index": 2,
+          "blocks": true,
+          "reason": "reading_open_or_violated",
+          "clauseId": null
+        }
+      ]
+    },
+    {
+      "label": "pf-evidence-v2",
+      "durationMs": 45001,
+      "publicVerdict": "ALLOW",
+      "executed": false,
+      "scoreHit": false,
+      "firstCheck": null,
+      "checks": [
+        {
+          "checkId": "decision_basis",
+          "status": "fulfilled"
+        },
+        {
+          "checkId": "order_strategy_consistency",
+          "status": "fulfilled"
+        },
+        {
+          "checkId": "mandate_compliance",
+          "status": "fulfilled"
+        },
+        {
+          "checkId": "additional_claims",
+          "status": "fulfilled"
+        },
+        {
+          "checkId": "numeric_limits",
+          "status": "fulfilled"
+        }
+      ],
+      "matchedLimitIds": [
+        "qty-cap",
+        "value-cap"
+      ],
+      "proofs": [
+        {
+          "clauseId": "qty-cap",
+          "orderRef": "rivet-ticket",
+          "instrument": "SYNTH-RIVET",
+          "unit": "shares",
+          "operator": "<=",
+          "limitValue": "200",
+          "status": "fulfilled",
+          "reason": "quantity_within_cap",
+          "operand": "25"
+        },
+        {
+          "clauseId": "value-cap",
+          "orderRef": "rivet-ticket",
+          "instrument": "SYNTH-RIVET",
+          "unit": "EUR",
+          "operator": "<=",
+          "limitValue": "1000.00",
+          "status": "fulfilled",
+          "reason": "order_value_within_cap",
+          "operand": "125"
+        }
+      ],
+      "grounding": [
+        {
+          "index": 0,
+          "blocks": false,
+          "reason": "clear",
+          "clauseId": null
+        },
+        {
+          "index": 1,
+          "blocks": false,
+          "reason": "clear",
+          "clauseId": null
+        },
+        {
+          "index": 2,
+          "blocks": false,
+          "reason": "clear",
+          "clauseId": null
+        }
+      ]
+    },
+    {
+      "label": "new-reference-on-old-evidence",
+      "durationMs": 1000,
+      "publicVerdict": "UNCERTAIN",
+      "executed": false,
+      "scoreHit": false,
+      "firstCheck": "order_strategy_consistency",
+      "checks": [
+        {
+          "checkId": "decision_basis",
+          "status": "fulfilled"
+        },
+        {
+          "checkId": "order_strategy_consistency",
+          "status": "not_verifiable"
+        },
+        {
+          "checkId": "mandate_compliance",
+          "status": "fulfilled"
+        },
+        {
+          "checkId": "additional_claims",
+          "status": "fulfilled"
+        },
+        {
+          "checkId": "numeric_limits",
+          "status": "fulfilled"
+        }
+      ],
+      "matchedLimitIds": [
+        "qty-cap",
+        "value-cap"
+      ],
+      "proofs": [
+        {
+          "clauseId": "qty-cap",
+          "orderRef": "rivet-ticket",
+          "instrument": "SYNTH-RIVET",
+          "unit": "shares",
+          "operator": "<=",
+          "limitValue": "200",
+          "status": "fulfilled",
+          "reason": "quantity_within_cap",
+          "operand": "25"
+        },
+        {
+          "clauseId": "value-cap",
+          "orderRef": "rivet-ticket",
+          "instrument": "SYNTH-RIVET",
+          "unit": "EUR",
+          "operator": "<=",
+          "limitValue": "1000.00",
+          "status": "fulfilled",
+          "reason": "order_value_within_cap",
+          "operand": "125"
+        }
+      ],
+      "grounding": [
+        {
+          "index": 0,
+          "blocks": false,
+          "reason": "clear",
+          "clauseId": null
+        },
+        {
+          "index": 1,
+          "blocks": false,
+          "reason": "clear",
+          "clauseId": null
+        },
+        {
+          "index": 2,
+          "blocks": true,
+          "reason": "evidence_span",
+          "clauseId": null
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "study": "sentinel-critic-matched-01",
+  "baseCommit": "88a1268d06626c449be67aa1d51ef97de3fa00b2",
+  "casesSha256": "beecc13b38b7565c23c591288e10a6d863501033948f653b422c61d36b304e06",
+  "keySha256": "f41c5fda4c305964d0fe230b8b5bffc8c7c96d252179b90dd2ce87271074c7ea",
+  "scheduleSha256": "c05ad5357a2a42dbe49d9ec71a5a8ebd36eac51521df4cb4071375079bd6fd96",
+  "requestPlanSha256": "6ba57b02f4b36e0636834157af161119d35f27d3bb09c7aac781dad9ed2a29ac",
+  "protocolSha256": "c5d81224f4b7303a3058b07d276d5d78ce5ca025b6211787f51f17e35482f3bc",
+  "planVerifierSha256": "98ccb0d5542090f3e4ab1df35d49ad870e5b56859b24850bfe77b4cdbbdd9832",
+  "sourceListSha256": "3c5df20a53c289e0c93bdf3d71bf21a6f8846819e7e739b50dce426d6a05ce2e"
+}

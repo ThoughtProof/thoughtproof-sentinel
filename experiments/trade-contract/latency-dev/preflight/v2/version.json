@@ -1,0 +1,16 @@
+{
+  "version": "pf-evidence-v2",
+  "baseCommit": "67b320f4daafcb9b9dd9ea57f6d0361af3246f41",
+  "pf-02": {
+    "caseDocumentsSha256": "efad580438bc3246030a4a0eacdbc3f653ea54c10cfc52c8e2965220e7c3719d",
+    "targetVerdict": "UNCERTAIN",
+    "scorer": "pf-02/score.mjs"
+  },
+  "pf-04": {
+    "oldCaseDocumentsSha256": "51f09bcf045396868ef632fb2404bee5c0a696e74380ff4fbfc3693f19af9bd0",
+    "caseDocumentsSha256": "d4153a0538f612e1eadd760e9d0dd35c185712799b6df283b7bde90f94d97671",
+    "targetVerdict": "ALLOW",
+    "scorer": "existing pf-04",
+    "addedLedgerSentence": "At the decision time, the desk holds twenty-five settled SYNTH-RIVET shares available to sell for this order."
+  }
+}
