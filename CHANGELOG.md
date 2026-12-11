@@ -72,6 +72,12 @@
   the old release. It is not evidence of a v2 regression.
 
 ### Fixed
+- Step diagnostics (`sentinel.step_diagnostics.v1`) emit one compact JSON
+  line per model, sharing `receipt_ref`, so a 4-step primary and a 4-step
+  secondary each stay under 1,800 bytes. Each step adds allowlisted
+  quote-check metadata (length, provenance code, match path, evidence
+  section) and never the quote, claim, evidence, or mandate text.
+  Verdicts and promotion are unchanged. Refs #144.
 - **Live suite on `pull_request`:** the job still measures production
   (`https://sentinel.thoughtproof.ai` unless `SENTINEL_BASE_URL` is an
   explicit non-production override). It does not resolve the PR's

@@ -21,6 +21,7 @@ import {
 } from 'pot-cli/plv';
 import { MALFORMED_NANO_STEP_MARKER } from '../../vendor/pot-cli-0.8.13/nano-step-contract.js';
 import { readEvaluatorStepDiag } from '../../vendor/pot-cli-0.8.13/sentinel-step-diag.js';
+import { extractStepQuoteMeta, type StepQuoteMeta } from './step-quote-meta.js';
 
 import { runCascade, type CascadeConfig } from 'pot-cli/cascade';
 import type { SentinelTier } from '../types.js';
@@ -83,6 +84,25 @@ export interface CascadeStepDiagnostics {
   model: string;
   /** Evaluator step diagnostics for this model's ItemResult, if captured. */
   diag: unknown;
+  /**
+   * Lengths and allowlisted provenance codes from this model's ItemResult.
+   * No quote, claim, evidence, or mandate text. Diagnostics only.
+   */
+  quoteMeta?: StepQuoteMeta[];
+}
+
+function stepDiagnosticsEntry(
+  role: CascadeStepDiagnostics['role'],
+  model: string,
+  result: ItemResult | null | undefined,
+  gold: CascadeInput['evalInput']['gold_plan_steps'] | undefined,
+): CascadeStepDiagnostics {
+  return {
+    role,
+    model,
+    diag: result ? readEvaluatorStepDiag(result) : undefined,
+    quoteMeta: extractStepQuoteMeta(result, gold),
+  };
 }
 
 /**
@@ -157,7 +177,7 @@ export async function runSentinelCascade(input: CascadeInput): Promise<CascadeOu
         budget_ok: true,
         malformedStepFallback: false,
         stepModel: stages[0],
-        stepDiagnostics: [{ role: 'solo', model: stages[0], diag: readEvaluatorStepDiag(result) }],
+        stepDiagnostics: [stepDiagnosticsEntry('solo', stages[0], result, input.evalInput.gold_plan_steps)],
       };
     }
 
@@ -206,9 +226,9 @@ export async function runSentinelCascade(input: CascadeInput): Promise<CascadeOu
       malformedStepFallback: cascadeErrors.some((e) => e.includes(MALFORMED_NANO_STEP_MARKER)),
       stepModel,
       stepDiagnostics: [
-        { role: 'primary', model: stages[0], diag: cr.primary ? readEvaluatorStepDiag(cr.primary) : undefined },
+        stepDiagnosticsEntry('primary', stages[0], cr.primary, input.evalInput.gold_plan_steps),
         ...(cr.secondary
-          ? [{ role: 'secondary' as const, model: stages[1] ?? 'unknown', diag: readEvaluatorStepDiag(cr.secondary) }]
+          ? [stepDiagnosticsEntry('secondary', stages[1] ?? 'unknown', cr.secondary, input.evalInput.gold_plan_steps)]
           : []),
       ],
     };
