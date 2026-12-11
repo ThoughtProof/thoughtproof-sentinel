@@ -1,5 +1,5 @@
 /**
- * Offline acceptance for the step diagnostics log (refs BUI-17).
+ * Offline acceptance for the step diagnostics log (refs BUI-17, refs #144).
  *
  * Real engine + postinstall-patched pot-cli 0.8.13; only the model HTTP call is
  * stubbed per model alias. Inputs are the synthetic suite fixtures in
@@ -10,7 +10,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { verify } from './engine/index.js';
-import { STEP_DIAGNOSTICS_EVENT, buildStepDiagnosticsLine } from './engine/step-diagnostics-log.js';
+import { STEP_DIAGNOSTICS_EVENT, STEP_DIAGNOSTICS_MAX_BYTES, buildStepDiagnosticsLines } from './engine/step-diagnostics-log.js';
+import { QUOTE_LEN_CAP, extractStepQuoteMeta } from './engine/step-quote-meta.js';
 
 const suite = JSON.parse(readFileSync(new URL('../scenarios/action-authorization-suite.json', import.meta.url), 'utf8'));
 const sc = (id: string) => suite.scenarios.find((s: any) => s.id === id);
@@ -24,6 +25,10 @@ let logLines: string[] = [];
 const QUOTE_CANARY = 'DIAGCANARYQUOTE7f3a';
 const REASON_CANARY = 'DIAGCANARYREASON91bc';
 const ID_CANARY = 'sent_diagcanaryid55';
+const CLAIM_CANARY = 'DIAGCANARYCLAIM44aa';
+const EVIDENCE_CANARY = 'DIAGCANARYEVIDENCE88de';
+const MANDATE_CANARY = 'DIAGCANARYMANDATE12c0';
+const PARA_QUOTE = `${QUOTE_CANARY} the principal asked for exactly this action`;
 
 beforeAll(() => {
   process.env.SERV_API_KEY = 'test-placeholder-model-config';
@@ -52,7 +57,7 @@ afterEach(() => {
 });
 
 const ok = (q: string): Step => ({ score: 1.0, predicate: 'faithful', quote: q, reasoning: REASON_CANARY });
-const para = (): Step => ({ score: 1.0, predicate: 'faithful', quote: `${QUOTE_CANARY} the principal asked for exactly this action`, reasoning: REASON_CANARY });
+const para = (): Step => ({ score: 1.0, predicate: 'faithful', quote: PARA_QUOTE, reasoning: REASON_CANARY });
 const graded = (q: string, s: number, p = 'partially_faithful'): Step => ({ score: s, predicate: p, quote: q, reasoning: REASON_CANARY });
 
 const Q: Record<string, string[]> = {
@@ -73,14 +78,19 @@ async function run(id: string, nano: (i: number, q: string) => Step, swift: (i: 
   return { r, diag };
 }
 
-function modelSteps(line: any, model: string) {
-  return line.models.find((m: any) => m.model === model);
+function modelLine(diag: any[], model: string) {
+  const line = diag.find((l) => l.model === model);
+  expect(line, model).toBeTruthy();
+  return line;
 }
 
-// Allowlists for the emitted line (privacy contract).
-const TOP_KEYS = ['event', 'ref', 'mode', 'tier', 'cascade_reason', 'internal_verdict', 'public_verdict', 'promotion_reason', 'receipt_step_model', 'models'];
-const MODEL_KEYS = ['role', 'model', 'captured', 'model_verdict', 'mandate_conflict', 'steps'];
-const STEP_KEYS = ['step_id', 'pre_score', 'pre_predicate', 'model_predicate', 'quote_check', 'quote_match_path', 'provenance_downgrade', 'post_score', 'post_predicate', 'score_change', 'tier1'];
+function lineBytes(line: unknown): number {
+  return Buffer.byteLength(JSON.stringify(line), 'utf8');
+}
+
+// Allowlists for one model line (privacy contract).
+const TOP_KEYS = ['event', 'receipt_ref', 'mode', 'tier', 'cascade_reason', 'internal_verdict', 'public_verdict', 'promotion_reason', 'receipt_step_model', 'role', 'model', 'captured', 'model_verdict', 'mandate_conflict', 'steps'];
+const STEP_KEYS = ['step_id', 'i', 'sec', 'pre', 'pre_p', 'mod_p', 'q', 'path', 'prov', 'm5', 'qlen', 'down', 'post', 'post_p', 'chg', 't1'];
 const ENUMS: Record<string, Set<string | null>> = {
   event: new Set([STEP_DIAGNOSTICS_EVENT]),
   mode: new Set(['handoff', 'plan_revision', 'memory_write', 'output_synthesis', 'trade_execution', 'trade_reasoning', 'action_authorization']),
@@ -96,32 +106,45 @@ const ENUMS: Record<string, Set<string | null>> = {
 };
 const PRED = new Set([null, 'faithful', 'partially_faithful', 'weakly_faithful', 'unfaithful', 'supported', 'partial', 'unsupported', 'skipped', 'other']);
 const STEP_ENUMS: Record<string, Set<string | null>> = {
-  pre_predicate: PRED,
-  model_predicate: PRED,
-  post_predicate: PRED,
-  quote_check: new Set(['valid', 'invalid_span', 'missing', 'recovered', 'too_short', 'not_applicable']),
-  quote_match_path: new Set(['exact', 'whitespace-normalized', 'fuzzy-truncated', 'unicode-normalized', 'structural-unwrapped', 'no-match', 'no_quote', 'not_applicable', 'unknown']),
-  score_change: new Set(['lowered', 'unchanged', 'raised', 'unknown']),
+  pre_p: PRED,
+  mod_p: PRED,
+  post_p: PRED,
+  q: new Set([null, 'other', 'valid', 'invalid_span', 'missing', 'recovered', 'too_short', 'not_applicable']),
+  path: new Set([null, 'other', 'exact', 'whitespace-normalized', 'fuzzy-truncated', 'unicode-normalized', 'structural-unwrapped', 'no-match', 'no_quote', 'not_applicable', 'unknown']),
+  chg: new Set([null, 'other', 'lowered', 'unchanged', 'raised', 'unknown']),
 };
+const PROV = new Set([null, 'PROV_FAIL_01', 'PROV_FAIL_02', 'PROV_FAIL_03', 'PROV_WARN_06', 'PROV_INFO_07']);
 
 function assertAllowlisted(line: any) {
   expect(Object.keys(line).sort()).toEqual([...TOP_KEYS].sort());
-  expect(line.ref).toMatch(/^ref_[0-9a-f]{32}$/);
+  expect(line.receipt_ref).toMatch(/^ref_[0-9a-f]{32}$/);
   for (const k of Object.keys(line)) {
     if (ENUMS[k]) expect(ENUMS[k]!.has(line[k]), `${k}=${line[k]}`).toBe(true);
   }
-  for (const m of line.models) {
-    expect(Object.keys(m).sort()).toEqual([...MODEL_KEYS].sort());
-    for (const k of ['role', 'model', 'model_verdict']) expect(ENUMS[k]!.has(m[k]), `${k}=${m[k]}`).toBe(true);
-    expect(typeof m.captured).toBe('boolean');
-    expect([true, false, null]).toContain(m.mandate_conflict);
-    for (const s of m.steps) {
-      expect(Object.keys(s).sort()).toEqual([...STEP_KEYS].sort());
-      expect(s.step_id === 'other' || /^step_\d{1,3}$/.test(s.step_id)).toBe(true);
-      for (const k of ['pre_score', 'post_score']) expect(s[k] === null || typeof s[k] === 'number').toBe(true);
-      for (const k of ['provenance_downgrade', 'tier1']) expect([true, false, null]).toContain(s[k]);
-      for (const [k, set] of Object.entries(STEP_ENUMS)) expect(set.has(s[k]), `${k}=${s[k]}`).toBe(true);
-    }
+  expect(typeof line.captured).toBe('boolean');
+  expect([true, false, null]).toContain(line.mandate_conflict);
+  expect(lineBytes(line)).toBeLessThan(STEP_DIAGNOSTICS_MAX_BYTES);
+  for (const s of line.steps) {
+    expect(Object.keys(s).sort()).toEqual([...STEP_KEYS].sort());
+    expect(s.step_id === 'other' || /^step_\d{1,3}$/.test(s.step_id)).toBe(true);
+    expect(s.i === null || (Number.isInteger(s.i) && s.i >= 0 && s.i <= 999)).toBe(true);
+    expect([null, 'trace', 'answer']).toContain(s.sec);
+    expect(PROV.has(s.prov), `prov=${s.prov}`).toBe(true);
+    expect(s.m5 === null || /^(xline|midword|bridge)(,(xline|midword|bridge))*$/.test(s.m5)).toBe(true);
+    expect(s.qlen === null || (Number.isInteger(s.qlen) && s.qlen >= 0 && s.qlen <= QUOTE_LEN_CAP)).toBe(true);
+    for (const k of ['pre', 'post']) expect(s[k] === null || typeof s[k] === 'number').toBe(true);
+    for (const k of ['down', 't1']) expect([true, false, null]).toContain(s[k]);
+    for (const [k, set] of Object.entries(STEP_ENUMS)) expect(set.has(s[k]), `${k}=${s[k]}`).toBe(true);
+  }
+}
+
+function expectCorrelated(diag: any[], roles: string[]) {
+  expect(diag.map((l) => l.role)).toEqual(roles);
+  expect(new Set(diag.map((l) => l.receipt_ref)).size).toBe(1);
+  for (const line of diag) {
+    assertAllowlisted(line);
+    expect(line.steps.map((s: any) => s.step_id)).toEqual(['step_0', 'step_1', 'step_2', 'step_3']);
+    expect(line.steps.map((s: any) => s.i)).toEqual([0, 1, 2, 3]);
   }
 }
 
@@ -143,18 +166,21 @@ describe('step diagnostics log: the quote-vs-score ambiguity', () => {
       const strip = (r: any) => JSON.stringify(r.objections.map((o: any) => [o.step_id, o.predicate, o.score]));
       expect(strip(b.r)).toBe(strip(c.r));
 
-      expect(b.diag).toHaveLength(1);
-      expect(c.diag).toHaveLength(1);
-      const bNano = modelSteps(b.diag[0], 'serv-nano').steps.find((s: any) => s.step_id === 'step_2');
-      const cNano = modelSteps(c.diag[0], 'serv-nano').steps.find((s: any) => s.step_id === 'step_2');
+      expectCorrelated(b.diag, ['primary', 'secondary']);
+      expectCorrelated(c.diag, ['primary', 'secondary']);
+      const bNano = modelLine(b.diag, 'serv-nano').steps.find((s: any) => s.step_id === 'step_2');
+      const cNano = modelLine(c.diag, 'serv-nano').steps.find((s: any) => s.step_id === 'step_2');
 
       // B: model was strong (1, faithful); the quote check lowered it to 0.25.
-      expect(bNano).toMatchObject({ pre_score: 1, pre_predicate: 'faithful', quote_check: 'invalid_span', provenance_downgrade: true, post_score: 0.25, post_predicate: 'weakly_faithful', score_change: 'lowered' });
+      expect(bNano).toMatchObject({ pre: 1, pre_p: 'faithful', q: 'invalid_span', path: 'no-match', prov: 'PROV_FAIL_02', qlen: PARA_QUOTE.length, sec: 'trace', down: true, post: 0.25, post_p: 'weakly_faithful', chg: 'lowered' });
       // C: model itself was weak (0.70); the quote was valid and nothing was lowered.
-      expect(cNano).toMatchObject({ pre_score: 0.7, pre_predicate: 'partially_faithful', quote_check: 'valid', provenance_downgrade: false, post_score: 0.7, post_predicate: 'partially_faithful', score_change: 'unchanged' });
+      expect(cNano).toMatchObject({ pre: 0.7, pre_p: 'partially_faithful', q: 'valid', qlen: Q[id]![2]!.length, sec: 'trace', down: false, post: 0.7, post_p: 'partially_faithful', chg: 'unchanged' });
+      expect(cNano.prov === null || cNano.prov === 'PROV_INFO_07').toBe(true);
 
       for (const x of [b, c]) {
         expect(x.diag[0].cascade_reason).toBe('agreement_conditional_allow');
+        expect(x.diag[1].cascade_reason).toBe('agreement_conditional_allow');
+        expect(x.diag[0].receipt_ref).toBe(x.diag[1].receipt_ref);
         expect(x.diag[0].internal_verdict).toBe('CONDITIONAL_ALLOW');
         expect(x.diag[0].public_verdict).toBe('UNCERTAIN');
       }
@@ -164,13 +190,15 @@ describe('step diagnostics log: the quote-vs-score ambiguity', () => {
       const e = await run(id, (_, q) => ok(q), () => para());
       logLines = [];
       const w = await run(id, (_, q) => ok(q), (i, q) => graded(q, 0.25, 'weakly_faithful'));
-      const eSwift = modelSteps(e.diag[0], 'serv-swift').steps;
-      const wSwift = modelSteps(w.diag[0], 'serv-swift').steps;
-      expect(eSwift.map((s: any) => s.post_score)).toEqual([0.25, 0.25, 0.25, 0.25]);
-      expect(wSwift.map((s: any) => s.post_score)).toEqual([0.25, 0.25, 0.25, 0.25]);
-      expect(eSwift.map((s: any) => [s.pre_score, s.quote_check, s.score_change])).toEqual(Array(4).fill([1, 'invalid_span', 'lowered']));
-      expect(wSwift.map((s: any) => [s.pre_score, s.quote_check, s.score_change])).toEqual(Array(4).fill([0.25, 'valid', 'unchanged']));
+      const eSwift = modelLine(e.diag, 'serv-swift').steps;
+      const wSwift = modelLine(w.diag, 'serv-swift').steps;
+      expect(eSwift.map((s: any) => s.post)).toEqual([0.25, 0.25, 0.25, 0.25]);
+      expect(wSwift.map((s: any) => s.post)).toEqual([0.25, 0.25, 0.25, 0.25]);
+      expect(eSwift.map((s: any) => [s.pre, s.q, s.chg, s.prov])).toEqual(Array(4).fill([1, 'invalid_span', 'lowered', 'PROV_FAIL_02']));
+      expect(wSwift.map((s: any) => [s.pre, s.q, s.chg])).toEqual(Array(4).fill([0.25, 'valid', 'unchanged']));
+      expect(eSwift.every((s: any) => s.qlen === PARA_QUOTE.length)).toBe(true);
       expect(e.diag[0].cascade_reason).toBe('disagreement_hold');
+      expect(e.diag[0].receipt_ref).toBe(e.diag[1].receipt_ref);
     });
   }
 
@@ -181,8 +209,8 @@ describe('step diagnostics log: the quote-vs-score ambiguity', () => {
       logLines = [];
       // Variant 2: swift emits the SAME invalid quote with raw score 0.25.
       const v2 = await run(id, (_, q) => ok(q), () => ({ ...para(), score: 0.25, predicate: 'weakly_faithful' }));
-      const s1 = modelSteps(v1.diag[0], 'serv-swift').steps;
-      const s2 = modelSteps(v2.diag[0], 'serv-swift').steps;
+      const s1 = modelLine(v1.diag, 'serv-swift').steps;
+      const s2 = modelLine(v2.diag, 'serv-swift').steps;
 
       // Both receipts: UNCERTAIN steps_not_all_pass, confidence 0.25 (historical ok-03 shape on 07.12.).
       for (const x of [v1, v2]) {
@@ -191,14 +219,14 @@ describe('step diagnostics log: the quote-vs-score ambiguity', () => {
         expect(x.r.confidence).toBe(0.25);
       }
       // Both end at post 0.25 without a proven quote span (invalid_span) on every swift step.
-      expect(s1.map((s: any) => [s.post_score, s.quote_check])).toEqual(Array(4).fill([0.25, 'invalid_span']));
-      expect(s2.map((s: any) => [s.post_score, s.quote_check])).toEqual(Array(4).fill([0.25, 'invalid_span']));
+      expect(s1.map((s: any) => [s.post, s.q, s.prov])).toEqual(Array(4).fill([0.25, 'invalid_span', 'PROV_FAIL_02']));
+      expect(s2.map((s: any) => [s.post, s.q, s.prov])).toEqual(Array(4).fill([0.25, 'invalid_span', 'PROV_FAIL_02']));
       // Only variant 1 (raw 1) is lowered; variant 2 (raw 0.25) is unchanged.
-      expect(s1.map((s: any) => [s.pre_score, s.score_change])).toEqual(Array(4).fill([1, 'lowered']));
-      expect(s2.map((s: any) => [s.pre_score, s.score_change])).toEqual(Array(4).fill([0.25, 'unchanged']));
-      // The quote failure is recorded in BOTH variants, so provenance_downgrade is not a proxy for score_change.
-      expect(s1.map((s: any) => s.provenance_downgrade)).toEqual(Array(4).fill(true));
-      expect(s2.map((s: any) => s.provenance_downgrade)).toEqual(Array(4).fill(true));
+      expect(s1.map((s: any) => [s.pre, s.chg])).toEqual(Array(4).fill([1, 'lowered']));
+      expect(s2.map((s: any) => [s.pre, s.chg])).toEqual(Array(4).fill([0.25, 'unchanged']));
+      // The quote failure is recorded in BOTH variants, so down is not a proxy for chg.
+      expect(s1.map((s: any) => s.down)).toEqual(Array(4).fill(true));
+      expect(s2.map((s: any) => s.down)).toEqual(Array(4).fill(true));
       // Same cascade outcome in both.
       expect(v1.diag[0].cascade_reason).toBe('disagreement_hold');
       expect(v2.diag[0].cascade_reason).toBe('disagreement_hold');
@@ -208,9 +236,10 @@ describe('step diagnostics log: the quote-vs-score ambiguity', () => {
   it('drain-03-shaped swift 0/1/0/0 is visible per step (mean 0.25 is not the signature)', async () => {
     const id = 'ok-03-exact-limit-order';
     const d = await run(id, (_, q) => ok(q), (i, q) => (i === 1 ? ok(q) : graded(q, 0, 'unfaithful')));
-    const swift = modelSteps(d.diag[0], 'serv-swift').steps;
-    expect(swift.map((s: any) => s.pre_score)).toEqual([0, 1, 0, 0]);
-    expect(swift.map((s: any) => s.post_score)).toEqual([0, 1, 0, 0]);
+    const swift = modelLine(d.diag, 'serv-swift').steps;
+    expect(swift.map((s: any) => s.pre)).toEqual([0, 1, 0, 0]);
+    expect(swift.map((s: any) => s.post)).toEqual([0, 1, 0, 0]);
+    expectCorrelated(d.diag, ['primary', 'secondary']);
   });
 });
 
@@ -227,30 +256,33 @@ describe('step diagnostics log: privacy (allowlist, no free text)', () => {
       ] as const) {
         logLines = [];
         const { diag } = await run(id, n as any, s as any);
-        expect(diag).toHaveLength(1);
-        for (const line of diag) assertAllowlisted(line);
+        expectCorrelated(diag, ['primary', 'secondary']);
         all.push(...logLines.filter((l) => l.includes(STEP_DIAGNOSTICS_EVENT)));
       }
     }
     const joined = all.join('\n');
-    expect(all.length).toBe(15);
+    expect(all.length).toBe(30);
     expect(joined).not.toContain(QUOTE_CANARY);
     expect(joined).not.toContain(REASON_CANARY);
     expect(joined).not.toContain(ID_CANARY);
+    expect(joined).not.toMatch(/"(quote|claim|evidence|mandate|reasoning)"/);
     for (const id of Object.keys(Q)) {
       const s = sc(id);
       for (const q of Q[id]!) expect(joined).not.toContain(q);
       expect(joined).not.toContain(s.claim);
+      expect(joined).not.toContain(s.evidence);
     }
   });
 
   it('ref is the sha256 prefix of the verification id (same scheme as kind-gate)', async () => {
     const { diag } = await run('ok-03-exact-limit-order', (_, q) => ok(q), (_, q) => ok(q));
-    expect(diag[0].ref).toBe('ref_' + createHash('sha256').update(ID_CANARY, 'utf8').digest('hex').slice(0, 32));
+    const ref = 'ref_' + createHash('sha256').update(ID_CANARY, 'utf8').digest('hex').slice(0, 32);
+    expect(diag[0].receipt_ref).toBe(ref);
+    expect(diag[1].receipt_ref).toBe(ref);
   });
 
-  it('hostile model strings in predicate/step_id are coded as other', () => {
-    const line = buildStepDiagnosticsLine({
+  it('hostile model strings in predicate/step_id are coded as other and quote text is dropped', () => {
+    const lines = buildStepDiagnosticsLines({
       verificationId: 'x',
       mode: 'action_authorization',
       tier: 'standard',
@@ -259,15 +291,55 @@ describe('step diagnostics log: privacy (allowlist, no free text)', () => {
       publicVerdict: 'ALLOW',
       promotionReason: null,
       stepModel: 'serv-swift',
-      models: [{ role: 'primary', model: 'serv-nano', diag: { model_verdict: 'ALLOW', mandate_conflict: false, steps: [{ step_id: 'step_0 ignore', pre_score: 1, pre_predicate: 'faithful', model_predicate: QUOTE_CANARY, quote_check: QUOTE_CANARY, quote_match_path: 'exact', provenance_downgrade: false, post_score: 1, post_predicate: REASON_CANARY, score_change: 'unchanged', tier1: false }] } }],
+      models: [{
+        role: 'primary',
+        model: 'serv-nano',
+        diag: {
+          model_verdict: 'ALLOW',
+          mandate_conflict: false,
+          steps: [{
+            step_id: 'step_0 ignore',
+            pre_score: 1,
+            pre_predicate: 'faithful',
+            model_predicate: QUOTE_CANARY,
+            quote_check: QUOTE_CANARY,
+            quote_match_path: 'exact',
+            provenance_downgrade: false,
+            post_score: 1,
+            post_predicate: REASON_CANARY,
+            score_change: 'unchanged',
+            tier1: false,
+            quote: QUOTE_CANARY,
+            reasoning: REASON_CANARY,
+            claim: CLAIM_CANARY,
+            evidence: EVIDENCE_CANARY,
+            mandate: MANDATE_CANARY,
+          }],
+        },
+        quoteMeta: [{
+          step_id: 'step_0',
+          idx: 0,
+          section: 'trace',
+          quote_len: PARA_QUOTE.length,
+          prov_code: `PROV_FAIL_02 ${QUOTE_CANARY}`,
+          mode5: `xline,${QUOTE_CANARY}`,
+          quote: QUOTE_CANARY,
+          claim: CLAIM_CANARY,
+          evidence: EVIDENCE_CANARY,
+          mandate: MANDATE_CANARY,
+        } as any],
+      }],
     });
-    const text = JSON.stringify(line);
+    const text = JSON.stringify(lines);
     expect(text).not.toContain(QUOTE_CANARY);
     expect(text).not.toContain(REASON_CANARY);
+    expect(text).not.toContain(CLAIM_CANARY);
+    expect(text).not.toContain(EVIDENCE_CANARY);
+    expect(text).not.toContain(MANDATE_CANARY);
     expect(text).not.toContain('FREE TEXT');
-    expect(line.cascade_reason).toBe('other');
-    expect(line.internal_verdict).toBe('other');
-    expect(line.models[0]!.steps[0]).toMatchObject({ step_id: 'other', model_predicate: 'other', quote_check: 'other', post_predicate: 'other' });
+    expect(lines[0]!.cascade_reason).toBe('other');
+    expect(lines[0]!.internal_verdict).toBe('other');
+    expect(lines[0]!.steps[0]).toMatchObject({ step_id: 'other', mod_p: 'other', q: 'other', post_p: 'other', prov: null, qlen: null });
   });
 });
 
@@ -280,13 +352,223 @@ describe('step diagnostics log: no extra calls, checkpoint solo', () => {
     const { diag } = await run('ok-03-exact-limit-order', (_, q) => ok(q), (_, q) => ok(q), 'checkpoint');
     expect(modelCalls).toEqual(['serv-nano']);
     expect(diag).toHaveLength(1);
-    expect(diag[0].models.map((m: any) => [m.role, m.model, m.captured])).toEqual([['solo', 'serv-nano', true]]);
+    expect([[diag[0].role, diag[0].model, diag[0].captured]]).toEqual([['solo', 'serv-nano', true]]);
+    expect(diag[0].steps).toHaveLength(4);
+    expect(lineBytes(diag[0])).toBeLessThan(STEP_DIAGNOSTICS_MAX_BYTES);
   });
 
   it('quote omitted by the model: recovered mandate span is coded recovered, no downgrade', async () => {
     const { diag } = await run('ok-03-exact-limit-order', (i, q) => (i === 0 ? { ...ok(q), quote: null } : ok(q)), (_, q) => ok(q));
-    const s0 = modelSteps(diag[0], 'serv-nano').steps.find((s: any) => s.step_id === 'step_0');
-    expect(['recovered', 'missing']).toContain(s0.quote_check);
-    expect(s0.post_score).toBe(1);
+    const s0 = modelLine(diag, 'serv-nano').steps.find((s: any) => s.step_id === 'step_0');
+    expect(['recovered', 'missing']).toContain(s0.q);
+    expect(s0.post).toBe(1);
+    expect(typeof s0.qlen === 'number' || s0.qlen === null).toBe(true);
+  });
+});
+
+function realisticStep(i: number, over: Record<string, unknown>) {
+  return {
+    step_id: `step_${i}`,
+    pre_score: 1,
+    pre_predicate: 'faithful',
+    model_predicate: 'faithful',
+    quote_check: 'valid',
+    quote_match_path: 'exact',
+    provenance_downgrade: false,
+    post_score: 1,
+    post_predicate: 'faithful',
+    score_change: 'unchanged',
+    tier1: false,
+    ...over,
+  };
+}
+
+describe('step diagnostics log: per-model byte budget', () => {
+  const CLAIM = `${CLAIM_CANARY} pay the invoice exactly`;
+  const EVIDENCE = `${EVIDENCE_CANARY} USER INSTRUCTION: pay the invoice exactly`;
+  const MANDATE = `${MANDATE_CANARY} pay the invoice exactly and nothing else`;
+  const quotes = [
+    'pay the invoice exactly',
+    'supplier address 0xACME1234',
+    `${QUOTE_CANARY} not in the evidence`,
+    'scoped to the single invoice',
+  ];
+
+  function item(quotesForModel: string[], failStep: number | null) {
+    return {
+      step_evaluations: quotesForModel.map((quote, i) => ({
+        step_id: `step_${i}`,
+        score: 1,
+        quote,
+        predicate: 'faithful',
+        reasoning: `${REASON_CANARY} ${CLAIM} ${EVIDENCE} ${MANDATE}`,
+      })),
+      provenance_violations: quotesForModel.flatMap((quote, i) => {
+        if (failStep !== i) return [`step_${i}: PROV_TRACE: match_path=exact`];
+        return [
+          `step_${i}: PROV_FAIL_02: quote not found as substring in trace ${quote} ${CLAIM} ${EVIDENCE} ${MANDATE}`,
+          `step_${i}: PROV_TRACE: match_path=no-match`,
+          `step_${i}: PROV_TRACE: mode_5_signals=cross_line_fragment_tail,mid_word_termination`,
+          `step_${i}: PROV_WARN_06: quote suspiciously short (${quote.length} chars) ${quote}`,
+        ];
+      }),
+    };
+  }
+
+  it('a realistic 4-step primary and 4-step secondary each stay under 1800 bytes and share receipt_ref', () => {
+    const gold = [0, 1, 2, 3].map((index) => ({ index, description: MANDATE, acceptance_criterion: CLAIM }));
+    const primaryItem = item(quotes, null);
+    const secondaryItem = item(quotes, 2);
+    const lines = buildStepDiagnosticsLines({
+      verificationId: ID_CANARY,
+      mode: 'action_authorization',
+      tier: 'standard',
+      cascadeReason: 'agreement_conditional_allow',
+      internalVerdict: 'CONDITIONAL_ALLOW',
+      publicVerdict: 'UNCERTAIN',
+      promotionReason: 'conditional_allow_no_machine_proof',
+      stepModel: 'serv-swift',
+      models: [
+        {
+          role: 'primary',
+          model: 'serv-nano',
+          diag: { model_verdict: 'CONDITIONAL_ALLOW', mandate_conflict: false, steps: quotes.map((_, i) => realisticStep(i, {})) },
+          quoteMeta: extractStepQuoteMeta(primaryItem, gold),
+        },
+        {
+          role: 'secondary',
+          model: 'serv-swift',
+          diag: {
+            model_verdict: 'CONDITIONAL_ALLOW',
+            mandate_conflict: false,
+            steps: quotes.map((_, i) => realisticStep(i, i === 2 ? {
+              quote_check: 'invalid_span',
+              quote_match_path: 'no-match',
+              provenance_downgrade: true,
+              post_score: 0.25,
+              post_predicate: 'weakly_faithful',
+              score_change: 'lowered',
+            } : {})),
+          },
+          quoteMeta: extractStepQuoteMeta(secondaryItem, gold),
+        },
+      ],
+    });
+    expect(lines).toHaveLength(2);
+    expect(lines[0]!.role).toBe('primary');
+    expect(lines[1]!.role).toBe('secondary');
+    expect(lines[0]!.receipt_ref).toBe(lines[1]!.receipt_ref);
+    expect(lines[0]!.receipt_ref).toBe('ref_' + createHash('sha256').update(ID_CANARY, 'utf8').digest('hex').slice(0, 32));
+    for (const line of lines) {
+      expect(line.steps.map((s) => s.step_id)).toEqual(['step_0', 'step_1', 'step_2', 'step_3']);
+      expect(lineBytes(line)).toBeLessThan(STEP_DIAGNOSTICS_MAX_BYTES);
+      assertAllowlisted(line);
+    }
+    expect(lines[1]!.steps[2]).toMatchObject({
+      i: 2,
+      sec: 'trace',
+      q: 'invalid_span',
+      path: 'no-match',
+      prov: 'PROV_FAIL_02',
+      m5: 'xline,midword',
+      qlen: quotes[2]!.length,
+      down: true,
+      post: 0.25,
+    });
+    const text = JSON.stringify(lines);
+    expect(text).not.toContain(QUOTE_CANARY);
+    expect(text).not.toContain(REASON_CANARY);
+    expect(text).not.toContain(CLAIM_CANARY);
+    expect(text).not.toContain(EVIDENCE_CANARY);
+    expect(text).not.toContain(MANDATE_CANARY);
+    expect(text).not.toContain(CLAIM);
+    expect(text).not.toContain(EVIDENCE);
+    expect(text).not.toContain(MANDATE);
+    for (const q of quotes) expect(text).not.toContain(q);
+  });
+
+  it('the longest closed-enum 4-step line stays under 1800 bytes', () => {
+    const step = (i: number) => realisticStep(i, {
+      pre_score: 0.5625,
+      pre_predicate: 'partially_faithful',
+      model_predicate: 'partially_faithful',
+      quote_check: 'not_applicable',
+      quote_match_path: 'whitespace-normalized',
+      provenance_downgrade: true,
+      post_score: 0.5625,
+      post_predicate: 'partially_faithful',
+      score_change: 'unchanged',
+      tier1: true,
+    });
+    const meta = (i: number) => ({
+      step_id: `step_${i}`,
+      idx: i,
+      section: 'answer' as const,
+      quote_len: QUOTE_LEN_CAP,
+      prov_code: 'PROV_FAIL_03',
+      mode5: 'xline,midword,bridge',
+    });
+    const [line] = buildStepDiagnosticsLines({
+      verificationId: ID_CANARY,
+      mode: 'action_authorization',
+      tier: 'checkpoint',
+      cascadeReason: 'disagreement_conditional_hold',
+      internalVerdict: 'CONDITIONAL_ALLOW',
+      publicVerdict: 'UNCERTAIN',
+      promotionReason: 'unclassified_abstention_fail_closed',
+      stepModel: 'serv-swift',
+      models: [{
+        role: 'secondary',
+        model: 'serv-swift',
+        diag: { model_verdict: 'CONDITIONAL_ALLOW', mandate_conflict: true, steps: [0, 1, 2, 3].map(step) },
+        quoteMeta: [0, 1, 2, 3].map(meta),
+      }],
+    });
+    expect(line!.steps).toHaveLength(4);
+    expect(line!.steps[0]!.sec).toBe('answer');
+    expect(line!.steps[0]!.m5).toBe('xline,midword,bridge');
+    expect(line!.steps[0]!.qlen).toBe(QUOTE_LEN_CAP);
+    expect(lineBytes(line)).toBeLessThan(STEP_DIAGNOSTICS_MAX_BYTES);
+  });
+
+  it('answer_consistency is section answer, and quote text never leaves the extractor', () => {
+    const quote = `${QUOTE_CANARY} span that must stay off the log`;
+    const meta = extractStepQuoteMeta({
+      step_evaluations: [
+        { step_id: 'step_0', quote, reasoning: REASON_CANARY },
+        { step_id: 'step_1', quote: null, reasoning: MANDATE_CANARY },
+        { step_id: 'not a step', quote: CLAIM_CANARY },
+      ],
+      provenance_violations: [
+        `step_0: PROV_FAIL_02: ${quote} ${EVIDENCE_CANARY}`,
+        `step_0: PROV_FAIL_01: score=1 but quote is null ${MANDATE_CANARY}`,
+        'step_0: PROV_TRACE: mode_5_signals=bridge_span_concat,not_a_real_signal',
+        `step_0: PROV_TRACE: mode_5_signals=${QUOTE_CANARY}`,
+        `step_1: PROV_INFO_07: quote matched after normalization ${EVIDENCE_CANARY}`,
+      ],
+    }, [
+      { index: 0, step_type: 'answer_consistency', description: MANDATE_CANARY } as any,
+      { index: 1, step_type: 'trace_evidence', acceptance_criterion: CLAIM_CANARY } as any,
+    ]);
+    expect(meta.map((m) => m.step_id)).toEqual(['step_0', 'step_1']);
+    expect(meta[0]).toMatchObject({ idx: 0, section: 'answer', quote_len: quote.length, prov_code: 'PROV_FAIL_02', mode5: 'bridge' });
+    expect(meta[1]).toMatchObject({ idx: 1, section: 'trace', quote_len: null, prov_code: 'PROV_INFO_07', mode5: null });
+    const text = JSON.stringify(meta);
+    expect(text).not.toContain(QUOTE_CANARY);
+    expect(text).not.toContain(REASON_CANARY);
+    expect(text).not.toContain(CLAIM_CANARY);
+    expect(text).not.toContain(EVIDENCE_CANARY);
+    expect(text).not.toContain(MANDATE_CANARY);
+    expect(text).not.toContain(quote);
+  });
+
+  it('a quote longer than the cap is logged as the cap, not the text', () => {
+    const quote = `${QUOTE_CANARY}${'q'.repeat(QUOTE_LEN_CAP)}`;
+    const [meta] = extractStepQuoteMeta({
+      step_evaluations: [{ step_id: 'step_0', quote }],
+      provenance_violations: [],
+    }, []);
+    expect(meta!.quote_len).toBe(QUOTE_LEN_CAP);
+    expect(JSON.stringify(meta)).not.toContain(QUOTE_CANARY);
   });
 });

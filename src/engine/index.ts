@@ -637,8 +637,8 @@ export async function verify(req: SentinelVerifyRequest): Promise<SentinelVerify
 
   const durationMs = Date.now() - startMs;
 
-  // Step diagnostics (diagnostics only, refs BUI-17): one JSON log line with
-  // per-model, per-step score/predicate before and after the quote check.
+  // Step diagnostics (diagnostics only, refs BUI-17): one JSON log line per
+  // model so each 4-step line stays under the runtime-log read limit.
   // Reads copies of coded values only; the response below is unchanged.
   logStepDiagnostics({
     verificationId: id,
