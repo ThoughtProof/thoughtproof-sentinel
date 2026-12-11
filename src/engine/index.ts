@@ -291,6 +291,8 @@ export async function verify(req: SentinelVerifyRequest): Promise<SentinelVerify
       // Strict nano contract is trade_execution only. Other modes keep the
       // published pot-cli prompt and parser. CONFIRM_BLOCKS is unchanged.
       nanoStepContract: req.mode === 'trade_execution',
+      // Provenance retry is action_authorization only, inside this same budget.
+      sentinelMode: req.mode,
     });
   } catch (err) {
     budget.clear();
@@ -650,6 +652,7 @@ export async function verify(req: SentinelVerifyRequest): Promise<SentinelVerify
     promotionReason: promotionMeta?.reason ?? null,
     stepModel: cascadeOutput.stepModel ?? null,
     models: cascadeOutput.stepDiagnostics,
+    provenanceRetries: cascadeOutput.provenanceRetries,
   });
   // Flag off never sets timelineFloorApplied, so this branch is the previous text.
   // When the floor downgrades ALLOW, the cascade's ALLOW wording must not ship.
