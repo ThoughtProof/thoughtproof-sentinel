@@ -6,7 +6,8 @@
  * trade_execution step-quality line). For each model and step it carries the
  * model's score and predicate before the quote check, a coded quote-check
  * result, and score and predicate after provenance + score floors, plus
- * cascade_reason and the internal verdict.
+ * cascade_reason and the internal verdict. When a provenance retry was
+ * eligible, `provenance_retry` carries the coded role, model, and outcome.
  *
  * Privacy: every string field is checked against a closed enum (otherwise
  * 'other'). The verification id is logged only as a salted-free sha256 ref,
@@ -92,6 +93,13 @@ const MATCH_PATH_ENUM = new Set([
   'unknown',
 ]);
 const SCORE_CHANGE_ENUM = new Set(['lowered', 'unchanged', 'raised', 'unknown']);
+const PROVENANCE_RETRY_OUTCOME_ENUM = new Set([
+  'accepted_allow',
+  'kept_original',
+  'adopted_block',
+  'adopted_hold',
+  'skipped_budget',
+]);
 const STEP_ID_RE = /^step_\d{1,3}$/;
 
 function coded(value: unknown, allowed: Set<string>): string | null {
@@ -122,6 +130,8 @@ export interface StepDiagnosticsLogInput {
   promotionReason: string | null | undefined;
   stepModel: string | null | undefined;
   models: CascadeStepDiagnostics[] | undefined;
+  /** Eligible provenance retries. Omitted or empty logs as null. */
+  provenanceRetries?: ReadonlyArray<{ role: string; model: string; outcome: string }> | null;
 }
 
 export interface StepDiagnosticsStepLine {
@@ -158,6 +168,8 @@ export interface StepDiagnosticsLine {
   promotion_reason: string | null;
   receipt_step_model: string | null;
   models: StepDiagnosticsModelLine[];
+  /** Null when no provenance retry was eligible. Coded fields only. */
+  provenance_retry: Array<{ role: string | null; model: string | null; outcome: string | null }> | null;
 }
 
 function stepLine(raw: unknown): StepDiagnosticsStepLine {
@@ -202,7 +214,19 @@ export function buildStepDiagnosticsLine(input: StepDiagnosticsLogInput): StepDi
     promotion_reason: coded(input.promotionReason, PROMOTION_REASON_ENUM),
     receipt_step_model: coded(input.stepModel, MODEL_ENUM),
     models,
+    provenance_retry: provenanceRetryLines(input.provenanceRetries),
   };
+}
+
+function provenanceRetryLines(
+  events: StepDiagnosticsLogInput['provenanceRetries'],
+): StepDiagnosticsLine['provenance_retry'] {
+  if (!events || events.length === 0) return null;
+  return events.map((event) => ({
+    role: coded(event.role, ROLE_ENUM),
+    model: coded(event.model, MODEL_ENUM),
+    outcome: coded(event.outcome, PROVENANCE_RETRY_OUTCOME_ENUM),
+  }));
 }
 
 /** Emit one JSON line. Never throws. */

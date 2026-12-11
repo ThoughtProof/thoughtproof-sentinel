@@ -78,7 +78,8 @@ function modelSteps(line: any, model: string) {
 }
 
 // Allowlists for the emitted line (privacy contract).
-const TOP_KEYS = ['event', 'ref', 'mode', 'tier', 'cascade_reason', 'internal_verdict', 'public_verdict', 'promotion_reason', 'receipt_step_model', 'models'];
+const TOP_KEYS = ['event', 'ref', 'mode', 'tier', 'cascade_reason', 'internal_verdict', 'public_verdict', 'promotion_reason', 'receipt_step_model', 'models', 'provenance_retry'];
+const RETRY_OUTCOME = new Set(['accepted_allow', 'kept_original', 'adopted_block', 'adopted_hold', 'skipped_budget', 'other']);
 const MODEL_KEYS = ['role', 'model', 'captured', 'model_verdict', 'mandate_conflict', 'steps'];
 const STEP_KEYS = ['step_id', 'pre_score', 'pre_predicate', 'model_predicate', 'quote_check', 'quote_match_path', 'provenance_downgrade', 'post_score', 'post_predicate', 'score_change', 'tier1'];
 const ENUMS: Record<string, Set<string | null>> = {
@@ -108,6 +109,19 @@ function assertAllowlisted(line: any) {
   expect(Object.keys(line).sort()).toEqual([...TOP_KEYS].sort());
   expect(line.ref).toMatch(/^ref_[0-9a-f]{32}$/);
   for (const k of Object.keys(line)) {
+    if (k === 'provenance_retry') {
+      expect(line.provenance_retry === null || Array.isArray(line.provenance_retry)).toBe(true);
+      if (Array.isArray(line.provenance_retry)) {
+        for (const ev of line.provenance_retry) {
+          expect(Object.keys(ev).sort()).toEqual(['model', 'outcome', 'role']);
+          expect(['solo', 'primary', 'secondary', 'other']).toContain(ev.role);
+          expect(['serv-nano', 'serv-swift', 'serv-pro', 'other']).toContain(ev.model);
+          expect(RETRY_OUTCOME.has(ev.outcome)).toBe(true);
+          expect(JSON.stringify(ev)).not.toMatch(/quote|claim|evidence/i);
+        }
+      }
+      continue;
+    }
     if (ENUMS[k]) expect(ENUMS[k]!.has(line[k]), `${k}=${line[k]}`).toBe(true);
   }
   for (const m of line.models) {
